@@ -1,6 +1,6 @@
 # 机器人模仿学习：Lift 与 Push-T
 
-Lift 使用 MuJoCo、robosuite、Panda、RoboMimic PH 示范和适配后的官方 ACT。Push-T 使用独立的 RoboDojo / Isaac Sim 环境检查入口，策略集成依赖 XPolicyLab；提供独立的诊断训练入口，尚无正式训练或完整闭环评测入口。以下训练与评测命令用于 Lift。
+Lift 使用 MuJoCo、robosuite、Panda、RoboMimic PH 示范和适配后的官方 ACT。Push-T 使用独立的 RoboDojo / Isaac Sim 环境检查入口，策略集成依赖 XPolicyLab；已有诊断训练和单个开发布局完整回合评测入口，尚无正式训练或多布局批量评测入口。以下训练与评测命令用于 Lift。
 
 ## 目录结构
 
@@ -104,6 +104,8 @@ PY
 真实ACT策略与仿真的单动作及有界短回合检查使用 `scripts/pusht/checks/serve_act_policy.py` 和 `scripts/pusht/checks/check_act_eval_link.py`。两端默认只执行一次动作；跨50步动作块检查分别使用服务端`--max-actions 51`、仿真端`--steps 51`。两个独立环境、空闲GPU选择和退出要求见 [真实模型联通与短回合](docs/pusht/ACT_EVAL_LINK.md)。
 
 仿真端现按冻结协议逐动作记录T与目标垫位姿、平面覆盖率和原生终止状态；该入口仍是布局0的短回合诊断。
+
+单个开发布局的完整600动作预算入口为`scripts/pusht/eval/eval_act_one.py`。它复用已核验的EvalEnv动作执行链路，要求策略服务增加`--evaluation --max-actions 600`，并校验服务协议中的模型/统计量SHA256；运行方式见[Push-T评测协议](docs/pusht/EVAL_PROTOCOL.md)。布局0已用诊断权重验收完整运行与原生超时记录；正式训练模型尚未准备，多布局汇总亦未完成。
 
 训练产物可用 `scripts/pusht/checks/check_act_deployment.py` 做项目推理与真实XPolicyLab适配器的离线数值对照；它显式禁用TF32并关闭时间集成，环境精度和误差边界见 [部署对照说明](docs/pusht/ACT_DEPLOYMENT_CHECK.md)。
 

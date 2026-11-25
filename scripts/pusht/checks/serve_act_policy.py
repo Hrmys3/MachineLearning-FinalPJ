@@ -24,8 +24,8 @@ def digest(path):
 
 
 def main(args):
-    if not 1 <= args.max_actions <= 51:
-        raise ValueError('max-actions must be between 1 and 51')
+    if not 1 <= args.max_actions <= (600 if args.evaluation else 51):
+        raise ValueError('invalid max-actions')
     args.output = args.output.resolve()
     args.checkpoint_dir = args.checkpoint_dir.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
@@ -170,8 +170,10 @@ def main(args):
                 await server.stop()
 
         asyncio.run(serve())
-        result['ok'] = (result['resets'] == 1 and result['observation_updates'] == result['action_requests'] == args.max_actions
-                        and [e['request_index'] for e in result['forward_events']] == list(range(1, args.max_actions + 1, config['chunk_size'])))
+        result['ok'] = (result['resets'] == 1 and result['observation_updates'] == result['action_requests']
+                        and (0 < result['action_requests'] <= args.max_actions if args.evaluation
+                             else result['action_requests'] == args.max_actions)
+                        and [e['request_index'] for e in result['forward_events']] == list(range(1, result['action_requests'] + 1, config['chunk_size'])))
         result['peak_allocated_mib'] = torch.cuda.max_memory_allocated() / 1024**2
     except BaseException as exc:
         result['error'] = repr(exc)
@@ -189,4 +191,5 @@ if __name__ == '__main__':
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--gpu-uuid', required=True)
     parser.add_argument('--max-actions', type=int, default=1)
+    parser.add_argument('--evaluation', action='store_true', help='allow up to 600 actions and native early termination')
     raise SystemExit(main(parser.parse_args()))

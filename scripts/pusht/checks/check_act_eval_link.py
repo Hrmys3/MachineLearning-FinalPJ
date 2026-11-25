@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 UPSTREAM = ROOT / "third_party/pusht/RoboDojo"
 sys.path[:0] = [str(UPSTREAM), str(UPSTREAM / "XPolicyLab"), str(ROOT / "src")]
 from mlpj.pusht.coverage import CoverageTracker, target_coverage
+from mlpj.pusht.eval_outcome import classify_outcome
 
 
 def check_gpu(args):
@@ -31,8 +32,12 @@ def check_gpu(args):
 
 
 def main(args):
-    if not 1 <= args.steps <= 51:
-        raise ValueError("steps must be between 1 and 51")
+    evaluation = getattr(args, "evaluation", False)
+    layout_id = getattr(args, "layout_id", 0)
+    if not 1 <= args.steps <= (600 if evaluation else 51):
+        raise ValueError("invalid action budget")
+    if evaluation and layout_id not in range(10):
+        raise ValueError("this entry accepts development layouts 0..9 only")
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
     check_gpu(args)
@@ -45,14 +50,25 @@ def main(args):
         if actual != coverage_cfg["assets_sha256"][key]:
             raise ValueError(f"coverage asset changed: {relative}")
     shutil.copy2(ROOT / "configs/pusht/eval_protocol_v1.yaml", args.output / "eval_protocol_v1.yaml")
-    layout_path = UPSTREAM / "Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_0.json"
-    protocol = {"task": "push_T", "layout": 0, "physical_gpu": args.device_id,
+    layout_path = UPSTREAM / f"Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_{layout_id}.json"
+    protocol = {"task": "push_T", "layout": layout_id, "physical_gpu": args.device_id,
                 "gpu_uuid": args.gpu_uuid, "port": args.port, "actions": args.steps,
                 "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "upstream_diff": subprocess.check_output(["git", "diff"], cwd=UPSTREAM, text=True),
                 "layout_sha256": hashlib.sha256(layout_path.read_bytes()).hexdigest(),
                 "coverage_protocol_sha256": hashlib.sha256((args.output / "eval_protocol_v1.yaml").read_bytes()).hexdigest(),
                 "coverage_source_sha256": hashlib.sha256((ROOT / "src/mlpj/pusht/coverage.py").read_bytes()).hexdigest()}
+    if evaluation:
+        checkpoint_dir = args.checkpoint_dir.resolve()
+        server_protocol = json.loads(args.server_protocol.read_text())
+        checkpoint_hash = hashlib.sha256((checkpoint_dir / "policy_last.ckpt").read_bytes()).hexdigest()
+        stats_hash = hashlib.sha256((checkpoint_dir / "dataset_stats.pkl").read_bytes()).hexdigest()
+        if (server_protocol["checkpoint_sha256"] != checkpoint_hash or
+                server_protocol["stats_sha256"] != stats_hash or
+                server_protocol["max_actions"] < args.steps):
+            raise ValueError("policy server and local model binding disagree")
+        protocol.update(checkpoint_sha256=checkpoint_hash, stats_sha256=stats_hash,
+                        server_protocol_sha256=hashlib.sha256(args.server_protocol.read_bytes()).hexdigest())
     (args.output / "protocol.json").write_text(json.dumps(protocol, indent=2) + "\n")
     for key in ("NO_PROXY", "no_proxy"):
         os.environ[key] = ",".join(filter(None, [os.environ.get(key, ""), "127.0.0.1", "localhost"]))
@@ -65,8 +81,9 @@ def main(args):
                             "kit_args": zero_delay_kit_args()})
     app = launcher.app
     env = None
-    result = {"ok": False, "scope": "bounded real ACT WebSocket rollout; not task success evaluation",
-              "planned_actions": args.steps, "steps": []}
+    result = {"ok": False, "scope": ("single development layout evaluation" if evaluation else
+              "bounded real ACT WebSocket rollout; not task success evaluation"),
+              "layout_id": layout_id, "planned_actions": args.steps, "steps": []}
     video = None
     video_log = None
     video_frames = 0
@@ -107,7 +124,7 @@ def main(args):
         cfg.camera.default_frequency = ev["observation"]["collect_freq"]
         (args.output / "effective-config.yaml").write_text(OmegaConf.to_yaml(cfg))
         env = create_eval_env(cfg, app)
-        env.reset([0])
+        env.reset([layout_id])
         # 原生run_eval在reset后先注册奖励条件；直接驱动take_action也须保留这一步。
         env.run_reward()
         result["reward_conditions"] = {
@@ -185,7 +202,7 @@ def main(args):
             row = {"action_index": step_index, "completed": False}
             result["steps"].append(row)
             row["before"] = snapshot()
-            row["sent_cameras"] = capture(observation, "before" if args.steps == 1 else f"step_{step_index:04d}_before", save_images=step_index in {1, 49, 50, 51})
+            row["sent_cameras"] = capture(observation, "before" if args.steps == 1 else f"step_{step_index:04d}_before", save_images=step_index in {1, 49, 50, 51} and not evaluation)
             row["sent_state"] = {key: array(value).tolist() for key, value in observation["state"].items()}
             env.model_client.call(func_name="update_obs", obs=observation)
             start = time.perf_counter()
@@ -199,7 +216,8 @@ def main(args):
             if {key: len(value) for key, value in action.items()} != expected_dims:
                 raise AssertionError(f"unexpected action fields: {action}")
             row["action"] = {key: array(value).tolist() for key, value in action.items()}
-            (args.output / f"prediction_{step_index:04d}_before_execution.json").write_text(json.dumps(row, indent=2) + "\n")
+            if not evaluation:
+                (args.output / f"prediction_{step_index:04d}_before_execution.json").write_text(json.dumps(row, indent=2) + "\n")
 
             clipping = {}
             arm_targets = {}
@@ -261,7 +279,7 @@ def main(args):
             row["coverage"] = tracker.observe(step_index, row["after"]["objects"]["t"],
                                                row["after"]["objects"]["target_t"])
             after_obs = env.get_obs()
-            row["after_cameras"] = capture(after_obs, "after" if args.steps == 1 else f"step_{step_index:04d}_after", save_images=step_index in {1, 49, 50, 51})
+            row["after_cameras"] = capture(after_obs, "after" if args.steps == 1 else f"step_{step_index:04d}_after", save_images=step_index in {1, 49, 50, 51} and not evaluation)
             for key, mapping in clipping.items():
                 commanded = float(row["native_last_control"][key]["position"][0])
                 mapping["actual_native_primary_target_m"] = commanded
@@ -287,7 +305,8 @@ def main(args):
             row["native_success_flag"] = bool(env.success[0])
             row["native_task_success"] = bool(row["native_end_flag"] and row["native_success_flag"])
             row["native_termination_reason"] = ("success" if row["native_task_success"] else
-                                                "failure_or_timeout" if native_ended else None)
+                "timeout" if native_ended and step_index >= env.step_lim else
+                "failure" if native_ended else None)
             with (args.output / "step_events.jsonl").open("a") as file:
                 file.write(json.dumps({"phase": "after_execution", **row}) + "\n")
             video.stdin.write(np.asarray(after_obs["vision"]["cam_head"]["color"]).tobytes())
@@ -310,8 +329,11 @@ def main(args):
         result["native_task_success"] = bool(env.end_flag[0] and env.success[0])
         result["t_translation_m"] = float(np.linalg.norm(
             array(result["final"]["objects"]["t"][:3])-array(result["initial"]["objects"]["t"][:3])))
-        result["ok"] = (result["completed_actions"] == args.steps
-                         and total_steps == args.steps * 10 and env.take_action_cnt[0] == args.steps)
+        result.update(classify_outcome(completed=result["completed_actions"], planned=args.steps,
+            native_end=result["native_end_flag"], native_success=result["native_success_flag"]))
+        result["ok"] = (total_steps == result["completed_actions"] * 10
+                         and env.take_action_cnt[0] == result["completed_actions"]
+                         and (evaluation or result["completed_actions"] == args.steps))
         if args.steps == 1 and result["steps"]:
             result.update(result["steps"][0])
         if not result["ok"]:
@@ -325,6 +347,10 @@ def main(args):
         result["native_first_success_action"] = next((r["action_index"] for r in result["steps"]
             if r.get("native_end_flag") and r.get("native_success_flag")), None)
         result["completed_actions"] = sum(row.get("completed", False) for row in result["steps"])
+        result.update(classify_outcome(completed=result["completed_actions"], planned=args.steps,
+            native_end=bool(result.get("native_end_flag", False)),
+            native_success=bool(result.get("native_success_flag", False)),
+            exception=result.get("error")))
         result["total_physical_steps"] = sum(row.get("physical_steps", 0) for row in result["steps"])
         result["video_frames"] = video_frames
         result["elapsed_seconds"] = time.perf_counter() - run_started
