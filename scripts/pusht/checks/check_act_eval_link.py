@@ -10,10 +10,12 @@ from pathlib import Path
 import subprocess
 import sys
 import traceback
+import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 UPSTREAM = ROOT / "third_party/pusht/RoboDojo"
 sys.path[:0] = [str(UPSTREAM), str(UPSTREAM / "XPolicyLab"), str(ROOT / "src")]
+from mlpj.pusht.coverage import CoverageTracker, target_coverage
 
 
 def check_gpu(args):
@@ -35,12 +37,22 @@ def main(args):
     args.output.mkdir(parents=True, exist_ok=False)
     check_gpu(args)
     shutil.copy2(__file__, args.output / "client_source.py")
+    coverage_cfg = yaml.safe_load((ROOT / "configs/pusht/eval_protocol_v1.yaml").read_text())
+    asset_dir = UPSTREAM / "Assets/Object/RoboDojo"
+    for key, relative in (("t_usdz", "Rigid/t/00000/object.usdz"),
+                          ("pad_usdz", "Geometry/t_cushion/00000/object.usdz")):
+        actual = hashlib.sha256((asset_dir / relative).read_bytes()).hexdigest()
+        if actual != coverage_cfg["assets_sha256"][key]:
+            raise ValueError(f"coverage asset changed: {relative}")
+    shutil.copy2(ROOT / "configs/pusht/eval_protocol_v1.yaml", args.output / "eval_protocol_v1.yaml")
     layout_path = UPSTREAM / "Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_0.json"
     protocol = {"task": "push_T", "layout": 0, "physical_gpu": args.device_id,
                 "gpu_uuid": args.gpu_uuid, "port": args.port, "actions": args.steps,
                 "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "upstream_diff": subprocess.check_output(["git", "diff"], cwd=UPSTREAM, text=True),
-                "layout_sha256": hashlib.sha256(layout_path.read_bytes()).hexdigest()}
+                "layout_sha256": hashlib.sha256(layout_path.read_bytes()).hexdigest(),
+                "coverage_protocol_sha256": hashlib.sha256((args.output / "eval_protocol_v1.yaml").read_bytes()).hexdigest(),
+                "coverage_source_sha256": hashlib.sha256((ROOT / "src/mlpj/pusht/coverage.py").read_bytes()).hexdigest()}
     (args.output / "protocol.json").write_text(json.dumps(protocol, indent=2) + "\n")
     for key in ("NO_PROXY", "no_proxy"):
         os.environ[key] = ",".join(filter(None, [os.environ.get(key, ""), "127.0.0.1", "localhost"]))
@@ -58,6 +70,8 @@ def main(args):
     video = None
     video_log = None
     video_frames = 0
+    tracker = None
+    initial_coverage = None
     run_started = time.perf_counter()
     try:
         import numpy as np
@@ -156,6 +170,13 @@ def main(args):
         video_frames = 1
         total_steps = 0
         result["initial"] = snapshot()
+        initial_t = result["initial"]["objects"]["t"]
+        initial_pad = result["initial"]["objects"]["target_t"]
+        cov = coverage_cfg["coverage"]
+        tracker = CoverageTracker(initial_t[2], cov["threshold"], cov["consecutive_actions"],
+                                  cov["require_no_lift_above_initial_m"])
+        initial_coverage = target_coverage(initial_t, initial_pad)
+        result["coverage_initial"] = initial_coverage
         result["termination_reason"] = "action_budget"
         for step_index in range(1, args.steps + 1):
             if env.is_episode_end():
@@ -237,6 +258,8 @@ def main(args):
                 env.process_control_info = original_control
             row["physical_steps"] = physics_steps[0]
             row["after"] = snapshot()
+            row["coverage"] = tracker.observe(step_index, row["after"]["objects"]["t"],
+                                               row["after"]["objects"]["target_t"])
             after_obs = env.get_obs()
             row["after_cameras"] = capture(after_obs, "after" if args.steps == 1 else f"step_{step_index:04d}_after", save_images=step_index in {1, 49, 50, 51})
             for key, mapping in clipping.items():
@@ -259,12 +282,18 @@ def main(args):
                 raise AssertionError("per-action execution checks failed")
             row["completed"] = True
             total_steps += row["physical_steps"]
+            native_ended = bool(env.is_episode_end())
+            row["native_end_flag"] = bool(env.end_flag[0])
+            row["native_success_flag"] = bool(env.success[0])
+            row["native_task_success"] = bool(row["native_end_flag"] and row["native_success_flag"])
+            row["native_termination_reason"] = ("success" if row["native_task_success"] else
+                                                "failure_or_timeout" if native_ended else None)
             with (args.output / "step_events.jsonl").open("a") as file:
                 file.write(json.dumps({"phase": "after_execution", **row}) + "\n")
             video.stdin.write(np.asarray(after_obs["vision"]["cam_head"]["color"]).tobytes())
             video_frames += 1
             observation = after_obs
-            if env.is_episode_end():
+            if native_ended:
                 result["termination_reason"] = "native_episode_end"
                 break
         result["completed_actions"] = sum(row["completed"] for row in result["steps"])
@@ -291,6 +320,10 @@ def main(args):
         result["error"] = repr(exc)
         traceback.print_exc()
     finally:
+        if tracker is not None and initial_coverage is not None:
+            result.update(tracker.summary(initial_coverage))
+        result["native_first_success_action"] = next((r["action_index"] for r in result["steps"]
+            if r.get("native_end_flag") and r.get("native_success_flag")), None)
         result["completed_actions"] = sum(row.get("completed", False) for row in result["steps"])
         result["total_physical_steps"] = sum(row.get("physical_steps", 0) for row in result["steps"])
         result["video_frames"] = video_frames

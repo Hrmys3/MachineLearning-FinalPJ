@@ -103,6 +103,8 @@ PY
 
 真实ACT策略与仿真的单动作及有界短回合检查使用 `scripts/pusht/checks/serve_act_policy.py` 和 `scripts/pusht/checks/check_act_eval_link.py`。两端默认只执行一次动作；跨50步动作块检查分别使用服务端`--max-actions 51`、仿真端`--steps 51`。两个独立环境、空闲GPU选择和退出要求见 [真实模型联通与短回合](docs/pusht/ACT_EVAL_LINK.md)。
 
+仿真端现按冻结协议逐动作记录T与目标垫位姿、平面覆盖率和原生终止状态；该入口仍是布局0的短回合诊断。
+
 训练产物可用 `scripts/pusht/checks/check_act_deployment.py` 做项目推理与真实XPolicyLab适配器的离线数值对照；它显式禁用TF32并关闭时间集成，环境精度和误差边界见 [部署对照说明](docs/pusht/ACT_DEPLOYMENT_CHECK.md)。
 
 单批次模型计算检查入口为 `scripts/pusht/checks/check_act_batch.py`。短训练诊断入口使用episode 0训练及计算统计量，episode 1做固定帧流程验证；两条示范在正式划分中仍属于训练池，其结果不能当作valid20成绩。使用前重新检查GPU实时空闲，并指定新的输出目录：

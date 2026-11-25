@@ -1,5 +1,11 @@
 # Push-T 项目交接
 
+## 2026-11-25：布局0逐动作覆盖率接入与12动作短回合
+
+`check_act_eval_link.py` 现读取 `eval_protocol_v1.yaml`、核对T/目标垫资产SHA256，并在每个动作后记录位姿、覆盖率、相对初始高度、连续达标计数、原生终止及成功标志。`CoverageTracker` 累计首次达标/首次连续达标、最大/最终覆盖率。此入口仍限布局0、最多51动作，非正式600步批量评测；原生成功与几何覆盖分开。
+
+主代理复用既有20次更新诊断checkpoint，在实时空闲的GPU7策略服务与GPU3仿真各自启动守卫后运行12动作；首轮v1用于发现原生终止判定应在记录标志前调用，修正后新目录v2通过。v2两端`ok:true`、退出码0，12/12动作、120物理步、13视频帧、服务真实前向1次。保存的12个动作后T/目标位姿独立复算覆盖率逐项相同，初始/最大/最终均0，未达阈值；原生`end_flag=false`、任务成功false，结束原因是短回合动作预算。T位姿未变，不证明无接触，也不能据此估算正式成功率。GPU3/7退出后分别2/1MiB、0%；无`[Error]`或Traceback。小型记录在`experiments/pusht/coverage_link_20261125/summary.json`，完整证据在`outputs/pusht/checks/coverage_link_20261125_v2/`。正式训练、600步入口和多布局评测仍待做；本轮未改Lift或第三方子模块，未commit、push或发布。
+
 ## 2026-11-25：覆盖率与闭环评测协议 v1
 
 新增 `src/mlpj/pusht/coverage.py`，从当前 RoboDojo 的 T 物体与目标垫 USDZ 视觉顶面提取并固定轮廓，以世界 XY 平面的交集面积 / 目标垫面积计算覆盖率。资产 SHA256、布局分组、600 个 25Hz 动作上限、ACT 预测50/每次执行1、覆盖阈值0.80、连续10动作、计划布局总分母及逐步记录字段冻结在 `configs/pusht/eval_protocol_v1.yaml`，解释见 `docs/pusht/EVAL_PROTOCOL.md`。示范数据划分仍独立使用 `configs/pusht/splits_v1.json`。布局0已用于调试；本地记录未见布局10—29，但这不证明其他人的记录从未使用它们。

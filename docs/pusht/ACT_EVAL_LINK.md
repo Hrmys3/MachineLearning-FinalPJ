@@ -4,6 +4,8 @@
 
 策略端`scripts/pusht/checks/serve_act_policy.py`使用固定XPolicyLab真实Model和PolicyServer，读取本机诊断checkpoint与统计量；仿真端`scripts/pusht/checks/check_act_eval_link.py`加载官方push_T/arx_x5布局0，默认通过原生EvalEnv发送一次观测并执行一次返回动作；可显式增加到最多51次。保留原假策略入口，互不替代。
 
+客户端从`configs/pusht/eval_protocol_v1.yaml`读取覆盖阈值和连续动作数，启动前核对T与目标垫资产SHA256。每步`step_events.jsonl`和`result.json`保存动作后T/目标位姿、目标垫覆盖率、相对初始高度、连续达标数及原生终止标志；汇总记录首次达标、首次连续达标、最大/最终覆盖率。此检查只用布局0和最多51动作，不形成正式布局成功率。
+
 两个终端均从仓库根目录执行。终端A使用已满足ACT/WebSocket服务端依赖的Python，终端B使用已满足Isaac/RoboDojo依赖的Python。先实时检查GPU，分别选两张空闲卡；独立脚本会再次守卫UUID、显存低于10MiB及利用率0。输出目录须不存在。
 
 ```bash

@@ -42,3 +42,41 @@ def target_coverage(t_pose, pad_pose):
     t = projected_outline(T_OUTLINE, t_pose)
     pad = projected_outline(PAD_OUTLINE, pad_pose)
     return float(t.intersection(pad).area / pad.area)
+
+
+class CoverageTracker:
+    """按动作后观测累计冻结协议的覆盖率与连续保持指标。"""
+
+    def __init__(self, initial_t_z, threshold=0.80, hold_actions=10, max_lift_m=0.01):
+        self.initial_t_z = float(initial_t_z)
+        self.threshold = float(threshold)
+        self.hold_actions = int(hold_actions)
+        self.max_lift_m = float(max_lift_m)
+        self.rows = []
+        if not np.isfinite(self.initial_t_z) or not 0 < self.threshold <= 1 or self.hold_actions < 1:
+            raise ValueError("invalid coverage protocol")
+
+    def observe(self, action_index, t_pose, pad_pose):
+        if action_index != len(self.rows) + 1:
+            raise ValueError("action indices must be consecutive and one-based")
+        coverage = target_coverage(t_pose, pad_pose)
+        lift_m = float(t_pose[2]) - self.initial_t_z
+        eligible = coverage >= self.threshold and lift_m <= self.max_lift_m
+        streak = (self.rows[-1]["eligible_streak"] if self.rows else 0) + 1 if eligible else 0
+        row = {"action_index": action_index, "coverage": coverage, "lift_from_initial_m": lift_m,
+               "coverage_eligible": bool(eligible), "eligible_streak": streak}
+        self.rows.append(row)
+        return row
+
+    def summary(self, initial_coverage):
+        first = next((r["action_index"] for r in self.rows if r["coverage_eligible"]), None)
+        held = next((r["action_index"] - self.hold_actions + 1 for r in self.rows
+                     if r["eligible_streak"] >= self.hold_actions), None)
+        values = [float(initial_coverage)] + [r["coverage"] for r in self.rows]
+        return {"coverage_initial": values[0], "coverage_max": max(values),
+                "coverage_final": values[-1], "coverage_first_threshold_action": first,
+                "coverage_first_sustained_action": held,
+                "coverage_sustained_success": held is not None,
+                "coverage_hold_status": ("sustained" if held is not None else
+                                         "insufficient_window" if self.rows and self.rows[-1]["eligible_streak"] else
+                                         "not_reached")}

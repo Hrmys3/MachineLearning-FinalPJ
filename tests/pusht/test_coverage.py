@@ -2,7 +2,7 @@
 
 import pytest
 
-from mlpj.pusht.coverage import PAD_OUTLINE, T_OUTLINE, projected_outline, target_coverage
+from mlpj.pusht.coverage import CoverageTracker, PAD_OUTLINE, T_OUTLINE, projected_outline, target_coverage
 
 
 def pose(x=0, y=0, qw=1, qz=0):
@@ -33,3 +33,17 @@ def test_layout_zero_existing_rollout_is_separated():
     pad = (-.11133503168821335, -.19408635795116425, .7649999856948853,
            .3725528120994568, 0, 0, .9280110001564026)
     assert target_coverage(t, pad) == 0
+
+
+def test_hold_counts_only_consecutive_action_observations():
+    tracker = CoverageTracker(0, hold_actions=3)
+    assert tracker.observe(1, pose(), pose())["eligible_streak"] == 1
+    assert tracker.observe(2, pose(.2), pose())["eligible_streak"] == 0
+    assert tracker.observe(3, pose(), pose())["eligible_streak"] == 1
+    assert tracker.summary(0)["coverage_hold_status"] == "insufficient_window"
+    tracker.observe(4, pose(), pose())
+    tracker.observe(5, pose(), pose())
+    summary = tracker.summary(0)
+    assert summary["coverage_first_threshold_action"] == 1
+    assert summary["coverage_first_sustained_action"] == 3
+    assert summary["coverage_sustained_success"] is True
