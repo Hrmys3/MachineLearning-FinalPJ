@@ -21,6 +21,19 @@ PY
 
 本机已有的最小仿真资产在`data/pusht/robodojo_assets/1127bda94f17/Assets/`，包含269个官方源文件和2个本机生成规划配置；55个评测布局JSON是初态配置，不是训练示范。
 
+## 固定划分训练入口
+
+`scripts/pusht/train/train_act.py`读取`configs/pusht/splits_v1.json`，支持train20和train50，分别以对应训练集全部真实帧计算14维状态/动作统计量；valid20只用于固定帧验证和按有效动作元素平均L1选模，heldout20不进入此流程。训练每次先均匀选训练episode，再选其中随机帧；动作标签保持同索引，预测块50，三路相机顺序为头部、右腕、左腕。验证固定为valid20每条示范的首、中、末帧；验证随机状态与训练隔离。每次运行保存源文件快照、数据/划分SHA256、配置、统计量、逐次指标和best/last checkpoint，已有输出目录拒绝覆盖。
+
+从仓库根目录、已准备Push-T训练依赖的Python环境执行。CPU预备检查示例：
+
+```bash
+python scripts/pusht/train/train_act.py --budget train20 --updates 1 --val-every 1 \
+  --prepare-only --output outputs/pusht/checks/train20_prepare_new
+```
+
+训练运行须另外传`--gpu-uuid <GPU_UUID>`，并根据要冻结的实验方案指定`--updates`、`--val-every`、`--batch-size`、`--seed`和全新输出目录。脚本在初始化CUDA前再次检查目标卡UUID、显存占用与利用率。短更新只验收链路，不作为正式模型或valid20成绩；正式预算参数应在长训练前固定，不沿用短检查的1次更新。
+
 ## 已完成检查及证据范围
 
 以下为2026-11-07用户按指导执行并反馈的结果；文档更新时只复核源码和必要的CPU检查，不把终端反馈写成新的GPU实验。

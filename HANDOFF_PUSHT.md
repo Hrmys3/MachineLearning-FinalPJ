@@ -1,5 +1,11 @@
 # Push-T 项目交接
 
+## 2026-11-29：示范图像验收与固定划分ACT训练入口
+
+固定train50、valid20、heldout20所需90条官方HDF5已在本机就绪（25,093,548,020字节）；用户先前确认90条数值字段与同索引动作/下一状态对齐。主代理本轮CPU逐条抽取首、中、末帧，三路相机共810帧均可解码为480×640×3 uint8 RGB，非纯色、帧哈希各异、像素总范围0—255；另目视训练/验证/保留集样本，场景与相机方向正常。此为抽样内容验收，不声称逐帧全部解码。拼图在`outputs/pusht/checks/image_audit_20261129/contact_sheet.png`。
+
+新增`scripts/pusht/train/train_act.py`：固定train20或train50、valid20、heldout隔离，统计量只取所选训练预算真实帧；训练按episode均匀抽样并使用同索引动作块；valid20每条首/中/末帧固定验证，按有效元素平均L1选best，输出配置、源码/数据哈希、统计量、指标及checkpoint。CPU `--prepare-only` 在train20/train50均ok:true，分别7123/16696训练帧、20条valid、60个固定验证位置；抽样真实样本形状通过，两个预算统计量不同。小型摘要见`experiments/pusht/data_train_ready_20261129/summary.json`。本轮实时检查时8张GPU均已有占用，按用户要求未占用GPU，故尚无新入口的前向、反向、valid20评估或checkpoint重载实跑；正式长训练更未开始。下一步待有空闲GPU后按新入口进行少量更新验收，随后冻结长训练预算。此次未改Lift和RoboDojo子模块，未commit、push或发布。
+
 ## 2026-11-25：单布局600动作入口和完整预算审计
 
 新增`scripts/pusht/eval/eval_act_one.py`，复用已验证的EvalEnv动作执行链路，但独立约束600动作、开发布局0—9和模型/统计量SHA256绑定。策略服务增加`--evaluation --max-actions 600`；单布局输出保留逐动作位姿、覆盖率、原生结束、异常及计划分母1。终止分类现区分原生成功、原生提前失败、第600步超时、异常和预算用尽未成功；CPU测试覆盖提前终止与异常均保留分母。一次只评估一个布局，未实现开发组或最终测试组汇总。

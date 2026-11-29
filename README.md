@@ -1,6 +1,6 @@
 # 机器人模仿学习：Lift 与 Push-T
 
-Lift 使用 MuJoCo、robosuite、Panda、RoboMimic PH 示范和适配后的官方 ACT。Push-T 使用独立的 RoboDojo / Isaac Sim 环境检查入口，策略集成依赖 XPolicyLab；已有诊断训练和单个开发布局完整回合评测入口，尚无正式训练或多布局批量评测入口。以下训练与评测命令用于 Lift。
+Lift 使用 MuJoCo、robosuite、Panda、RoboMimic PH 示范和适配后的官方 ACT。Push-T 使用独立的 RoboDojo / Isaac Sim 环境检查入口，策略集成依赖 XPolicyLab；已有固定划分 ACT 训练入口和单个开发布局完整回合评测入口。以下训练与评测命令用于 Lift。
 
 ## 目录结构
 
@@ -120,7 +120,7 @@ python scripts/pusht/train/train_act_smoke.py \
 
 短训练脚本冻结配置与源码、按有效动作元素平均L1、固定验证帧和验证随机数，并检查checkpoint保存和重载；该入口用于检查短训练和模型重载，不能据此报告正式验证集成绩或闭环成功率。
 
-此接口尚未接入正式训练入口。上游 ACT 的原入口包含额外动作移位、全数据统计及连续编号假设，不能直接作为本项目的固定划分训练入口。下载、数据契约、检查范围和下一步见 [Push-T 数据与 ACT 适配](docs/pusht/DATA_AND_ACT.md)；闭环评测布局、目标覆盖率和成功判定见 [Push-T 评测协议](docs/pusht/EVAL_PROTOCOL.md)。下文的数据准备、ACT源码、训练和评测命令均属于 Lift。
+固定划分训练入口为`scripts/pusht/train/train_act.py`，支持train20或train50，valid20用于模型选择，heldout20不进入训练或选模。先用`--prepare-only`在CPU核对输入和统计量；正式训练须显式指定更新次数、验证间隔、输出目录和空闲GPU UUID。上游 ACT 的原入口包含额外动作移位、全数据统计及连续编号假设，不能直接作为本项目的固定划分训练入口。下载、数据契约及运行说明见 [Push-T 数据与 ACT 适配](docs/pusht/DATA_AND_ACT.md)；闭环评测布局、目标覆盖率和成功判定见 [Push-T 评测协议](docs/pusht/EVAL_PROTOCOL.md)。下文的数据准备、ACT源码、训练和评测命令均属于 Lift。
 
 ## 数据准备
 
