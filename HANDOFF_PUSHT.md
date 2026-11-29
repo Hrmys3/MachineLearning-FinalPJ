@@ -1,5 +1,13 @@
 # Push-T 项目交接
 
+## 2026-11-29：固定划分train50少量更新验收
+
+主代理在启动前确认物理GPU3完整UUID `GPU-0b9f2b02-f653-5a07-7c23-9c8640fa5e62`、2MiB/0%，脚本启动后再次守卫；在独立目录`outputs/pusht/train/train50_smoke_20261129_v1/`运行train50、batch1、seed0、2次更新、每2次valid20验证。训练/统计量编号与固定train50一致，valid20独立、heldout20未参与；固定验证60个位置。update0/2有效动作L1为0.922556→0.914469，两个训练更新的损失及梯度有限。best在update2；last checkpoint SHA256 `ae07e325eddf93cea5d7401debe242f26e6570b60d6c472fad568dbcf976e1e5`，重建模型加载后推理(1,50,14)且有限。两端口径与train20短验收一致，但两个2次更新的损失不应比较为正式预算结果。运行`ok:true`、退出码0，结束后GPU3为2MiB/0%。小型摘要`experiments/pusht/train50_short_20261129/summary.json`；完整冻结参数、指标与权重保留输出目录。train20和train50短链路均已验收，下一步应冻结两套长训练更新数、batch、验证间隔与独立输出位置，再启动正式训练；本轮未启动长训练。未改Lift、第三方子模块或训练代码，未commit、push或发布。
+
+## 2026-11-29：固定划分train20少量更新验收
+
+主代理在启动前确认物理GPU3完整UUID `GPU-0b9f2b02-f653-5a07-7c23-9c8640fa5e62`、2MiB/0%，脚本在CUDA初始化前再次守卫；使用`train_act.py`在独立目录`outputs/pusht/train/train20_smoke_20261129_v1/`运行train20、batch1、seed0、2次更新、每2次验证。真实train20/valid20与统计量来源核对一致，heldout20未参与；固定验证60个位置，update0和2各有完整valid20记录，训练更新1、2的损失和梯度均有限。valid20有效动作L1为0.920905→0.904530，仅说明流程可运行；best在update2。last checkpoint SHA256 `56f95a66467c22f797ea1286aced496524d6e44c58ea748f6c5fdfc1b87e9e65`，脚本重建模型加载权重后推理形状(1,50,14)且有限。两次更新的训练损失未单调下降，短验收不代表收敛或正式成绩。结果`ok:true`，退出码0；结束后GPU3为2MiB/0%。小型记录`experiments/pusht/train20_short_20261129/summary.json`；完整指标、冻结参数与权重在输出目录。train50尚未做GPU短更新，两个预算的长训练参数仍待冻结。本轮未改代码、Lift或第三方子模块，未commit、push或发布。
+
 ## 2026-11-29：示范图像验收与固定划分ACT训练入口
 
 固定train50、valid20、heldout20所需90条官方HDF5已在本机就绪（25,093,548,020字节）；用户先前确认90条数值字段与同索引动作/下一状态对齐。主代理本轮CPU逐条抽取首、中、末帧，三路相机共810帧均可解码为480×640×3 uint8 RGB，非纯色、帧哈希各异、像素总范围0—255；另目视训练/验证/保留集样本，场景与相机方向正常。此为抽样内容验收，不声称逐帧全部解码。拼图在`outputs/pusht/checks/image_audit_20261129/contact_sheet.png`。

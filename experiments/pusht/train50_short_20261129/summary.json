@@ -1,0 +1,18 @@
+{
+  "scope": "two-update train50 pipeline acceptance; not formal training result",
+  "output": "outputs/pusht/train/train50_smoke_20261129_v1",
+  "budget": "train50",
+  "train_episodes": 50,
+  "validation_episodes": 20,
+  "fixed_validation_positions": 60,
+  "updates": 2,
+  "validation_masked_l1_at_0": 0.9225560505201321,
+  "validation_masked_l1_at_2": 0.9144685803663613,
+  "best_update": 2,
+  "checkpoint_sha256": "ae07e325eddf93cea5d7401debe242f26e6570b60d6c472fad568dbcf976e1e5",
+  "checkpoint_reload_prediction_shape": [1, 50, 14],
+  "gpu_physical_index": 3,
+  "gpu_after_mib": 2,
+  "gpu_after_utilization_percent": 0,
+  "result_ok": true
+}
