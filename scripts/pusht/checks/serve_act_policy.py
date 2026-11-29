@@ -23,6 +23,28 @@ def digest(path):
     return h.hexdigest()
 
 
+def bind_checkpoint(checkpoint_dir, output, choice, training_result):
+    """Bind the selected immutable training artifact to upstream ACT's fixed filename."""
+    checkpoint_name = f'policy_{choice}.ckpt'
+    checkpoint = checkpoint_dir / checkpoint_name
+    stats = checkpoint_dir / 'dataset_stats.pkl'
+    if not training_result['ok'] or not checkpoint.is_file() or not stats.is_file():
+        raise ValueError(f'invalid training result or missing model artifacts: {checkpoint}')
+    checkpoint_hash = digest(checkpoint)
+    last = checkpoint_dir / 'policy_last.ckpt'
+    if not last.is_file() or digest(last) != training_result['checkpoint_sha256']:
+        raise ValueError('last checkpoint differs from training result')
+    if choice == 'best' and training_result.get('best_update') is None:
+        raise ValueError('best checkpoint has no recorded best update')
+    model_dir = output / 'model_binding'
+    model_dir.mkdir()
+    (model_dir / 'policy_last.ckpt').symlink_to(checkpoint)
+    (model_dir / 'dataset_stats.pkl').symlink_to(stats)
+    if digest(model_dir / 'policy_last.ckpt') != checkpoint_hash or digest(model_dir / 'dataset_stats.pkl') != digest(stats):
+        raise ValueError('model binding does not resolve to selected artifacts')
+    return model_dir, checkpoint_name, checkpoint_hash
+
+
 def main(args):
     if not 1 <= args.max_actions <= (600 if args.evaluation else 51):
         raise ValueError('invalid max-actions')
@@ -49,12 +71,13 @@ def main(args):
     try:
         frozen = yaml.safe_load((args.checkpoint_dir / 'parameters.yaml').read_text())
         training_result = json.loads((args.checkpoint_dir / 'result.json').read_text())
-        checkpoint = args.checkpoint_dir / 'policy_last.ckpt'
-        assert training_result['ok'] and digest(checkpoint) == training_result['checkpoint_sha256']
+        # 上游ACT内部固定读取policy_last.ckpt；用本次输出内的链接绑定实际选中的权重。
+        model_dir, checkpoint_name, checkpoint_hash = bind_checkpoint(
+            args.checkpoint_dir, args.output, args.checkpoint, training_result)
         config = dict(frozen['model'])
-        config.update(ckpt_dir=str(args.checkpoint_dir), device='cuda:0', temporal_agg=False,
+        config.update(ckpt_dir=str(model_dir), device='cuda:0', temporal_agg=False,
                       env_cfg_type='arx_x5', action_type='joint', action_dim=14)
-        protocol = {'checkpoint_sha256': digest(checkpoint),
+        protocol = {'checkpoint_name': checkpoint_name, 'checkpoint_sha256': checkpoint_hash,
                     'stats_sha256': digest(args.checkpoint_dir / 'dataset_stats.pkl'),
                     'max_actions': args.max_actions, 'model': config, 'gpu_uuid': args.gpu_uuid, 'cudnn_allow_tf32': False,
                     'matmul_allow_tf32': False, 'python': sys.version, 'torch': str(torch.__version__),
@@ -188,6 +211,8 @@ def main(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--checkpoint-dir', type=Path, required=True)
+    parser.add_argument('--checkpoint', choices=('best', 'last'), default='last',
+                        help='select training checkpoint; last preserves diagnostic runs')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--gpu-uuid', required=True)
     parser.add_argument('--max-actions', type=int, default=1)

@@ -8,6 +8,8 @@
 
 两个终端均从仓库根目录执行。终端A使用已满足ACT/WebSocket服务端依赖的Python，终端B使用已满足Isaac/RoboDojo依赖的Python。先实时检查GPU，分别选两张空闲卡；独立脚本会再次守卫UUID、显存低于10MiB及利用率0。输出目录须不存在。
 
+正式训练权重的单动作联通可在服务端显式传`--checkpoint best`及对应`--checkpoint-dir outputs/pusht/train/train20_v1`或`train50_v1`；客户端同时传相同训练目录、`--checkpoint best`和服务生成的`--server-protocol <SERVER_OUTPUT>/protocol.json`，以核对权重文件名、权重及统计量SHA256。旧诊断命令未传这组绑定参数时保持原有行为。每组对照用新的服务端与客户端输出目录，并在换模型前停止前一个服务。
+
 ```bash
 nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv
 # 终端A：只监听127.0.0.1，启动后从port.json读取端口

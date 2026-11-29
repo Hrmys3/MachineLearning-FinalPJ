@@ -14,14 +14,14 @@
 
 CPU指标已用官方USDZ网格顶面三角形读取验证：T轮廓面积0.0024平方米，目标垫0.00264平方米；合成完全对齐、部分偏移、明显分离通过，并用已保存的布局0初始位姿得到覆盖率0。`scripts/pusht/checks/check_act_eval_link.py`现已在布局0短回合中逐动作记录覆盖率、抬升量、连续达标计数及原生终止标志，并核对资产校验值；此入口仍限1—51动作，尚不是600步正式评测入口。轮廓资产若变更，应更新协议版本，不沿用本阈值。
 
-单布局600动作预算入口为`scripts/pusht/eval/eval_act_one.py`，当前仅开放开发布局0—9。服务端用已有`scripts/pusht/checks/serve_act_policy.py`增加`--evaluation --max-actions 600`启动；仿真端须传入同一checkpoint目录和服务写出的`protocol.json`，启动时比对checkpoint及统计量SHA256。两端均从仓库根目录、各自已验证环境执行，每次占用GPU前实时确认UUID、显存低于10MiB且利用率0；仿真端保持物理GPU编号，服务端用完整UUID隔离。示例：
+单布局600动作预算入口为`scripts/pusht/eval/eval_act_one.py`，当前仅开放开发布局0—9。服务端用已有`scripts/pusht/checks/serve_act_policy.py`增加`--evaluation --max-actions 600 --checkpoint best`启动；仿真端须传入同一训练目录、`--checkpoint best`和服务写出的`protocol.json`，启动时比对权重文件名、权重及统计量SHA256。上游ACT固定读取`policy_last.ckpt`；服务端只在新运行输出内建立指向所选权重的`model_binding/policy_last.ckpt`链接，确保实际加载best且不改原训练产物。诊断权重仍可显式用`--checkpoint last`。两端均从仓库根目录、各自已验证环境执行，每次占用GPU前实时确认UUID、显存低于10MiB且利用率0；仿真端保持物理GPU编号，服务端用完整UUID隔离。示例：
 
 ```bash
-python scripts/pusht/checks/serve_act_policy.py --evaluation --max-actions 600 \
-  --checkpoint-dir outputs/pusht/act_smoke_20261119_v1 \
+python scripts/pusht/checks/serve_act_policy.py --evaluation --max-actions 600 --checkpoint best \
+  --checkpoint-dir outputs/pusht/train/train20_v1 \
   --gpu-uuid <POLICY_GPU_UUID> --output outputs/pusht/eval/run_new/server
-python scripts/pusht/eval/eval_act_one.py --layout-id 0 \
-  --checkpoint-dir outputs/pusht/act_smoke_20261119_v1 \
+python scripts/pusht/eval/eval_act_one.py --layout-id 0 --checkpoint best \
+  --checkpoint-dir outputs/pusht/train/train20_v1 \
   --server-protocol outputs/pusht/eval/run_new/server/protocol.json \
   --device-id <SIM_GPU_INDEX> --gpu-uuid <SIM_GPU_UUID> \
   --port <PORT_FROM_SERVER_PORT_JSON> --output outputs/pusht/eval/run_new/client

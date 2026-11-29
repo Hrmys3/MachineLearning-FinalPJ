@@ -20,6 +20,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--layout-id", type=int, default=0)
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
+    parser.add_argument("--checkpoint", choices=("best", "last"), default="best")
     parser.add_argument("--server-protocol", type=Path, required=True)
     args = parser.parse_args()
     if args.device_id < 0 or not 1 <= args.port <= 65535:

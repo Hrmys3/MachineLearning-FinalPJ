@@ -58,16 +58,21 @@ def main(args):
                 "layout_sha256": hashlib.sha256(layout_path.read_bytes()).hexdigest(),
                 "coverage_protocol_sha256": hashlib.sha256((args.output / "eval_protocol_v1.yaml").read_bytes()).hexdigest(),
                 "coverage_source_sha256": hashlib.sha256((ROOT / "src/mlpj/pusht/coverage.py").read_bytes()).hexdigest()}
-    if evaluation:
+    binding_requested = evaluation or getattr(args, "checkpoint_dir", None) is not None or getattr(args, "server_protocol", None) is not None
+    if binding_requested:
+        if getattr(args, "checkpoint_dir", None) is None or getattr(args, "server_protocol", None) is None:
+            raise ValueError("checkpoint-dir and server-protocol must be supplied together")
         checkpoint_dir = args.checkpoint_dir.resolve()
         server_protocol = json.loads(args.server_protocol.read_text())
-        checkpoint_hash = hashlib.sha256((checkpoint_dir / "policy_last.ckpt").read_bytes()).hexdigest()
+        checkpoint_name = f"policy_{args.checkpoint}.ckpt"
+        checkpoint_hash = hashlib.sha256((checkpoint_dir / checkpoint_name).read_bytes()).hexdigest()
         stats_hash = hashlib.sha256((checkpoint_dir / "dataset_stats.pkl").read_bytes()).hexdigest()
-        if (server_protocol["checkpoint_sha256"] != checkpoint_hash or
+        if (server_protocol.get("checkpoint_name") != checkpoint_name or
+                server_protocol["checkpoint_sha256"] != checkpoint_hash or
                 server_protocol["stats_sha256"] != stats_hash or
                 server_protocol["max_actions"] < args.steps):
             raise ValueError("policy server and local model binding disagree")
-        protocol.update(checkpoint_sha256=checkpoint_hash, stats_sha256=stats_hash,
+        protocol.update(checkpoint_name=checkpoint_name, checkpoint_sha256=checkpoint_hash, stats_sha256=stats_hash,
                         server_protocol_sha256=hashlib.sha256(args.server_protocol.read_bytes()).hexdigest())
     (args.output / "protocol.json").write_text(json.dumps(protocol, indent=2) + "\n")
     for key in ("NO_PROXY", "no_proxy"):
@@ -389,6 +394,9 @@ if __name__ == "__main__":
     parser.add_argument("--gpu-uuid", required=True)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--steps", type=int, default=1)
+    parser.add_argument("--checkpoint-dir", type=Path)
+    parser.add_argument("--server-protocol", type=Path)
+    parser.add_argument("--checkpoint", choices=("best", "last"), default="last")
     args = parser.parse_args()
     if args.device_id < 0 or not 1 <= args.port <= 65535:
         parser.error("invalid GPU index or port")

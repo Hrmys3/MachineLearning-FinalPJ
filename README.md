@@ -105,7 +105,7 @@ PY
 
 仿真端现按冻结协议逐动作记录T与目标垫位姿、平面覆盖率和原生终止状态；该入口仍是布局0的短回合诊断。
 
-单个开发布局的完整600动作预算入口为`scripts/pusht/eval/eval_act_one.py`。它复用已核验的EvalEnv动作执行链路，要求策略服务增加`--evaluation --max-actions 600`，并校验服务协议中的模型/统计量SHA256；运行方式见[Push-T评测协议](docs/pusht/EVAL_PROTOCOL.md)。布局0已用诊断权重验收完整运行与原生超时记录；正式训练模型尚未准备，多布局汇总亦未完成。
+单个开发布局的完整600动作预算入口为`scripts/pusht/eval/eval_act_one.py`。它复用已核验的EvalEnv动作执行链路，要求策略服务增加`--evaluation --max-actions 600`，并校验服务协议中的权重文件名、模型/统计量SHA256；正式模型使用两端一致的`--checkpoint best`。运行方式见[Push-T评测协议](docs/pusht/EVAL_PROTOCOL.md)。布局0已用诊断权重验收完整运行与原生超时记录；正式训练权重的闭环尚未执行，多布局汇总亦未完成。
 
 训练产物可用 `scripts/pusht/checks/check_act_deployment.py` 做项目推理与真实XPolicyLab适配器的离线数值对照；它显式禁用TF32并关闭时间集成，环境精度和误差边界见 [部署对照说明](docs/pusht/ACT_DEPLOYMENT_CHECK.md)。
 

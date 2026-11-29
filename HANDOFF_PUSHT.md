@@ -1,5 +1,9 @@
 # Push-T 项目交接
 
+## 2026-11-29：正式ACT权重的评测绑定
+
+train20/train50正式训练均已得到best/last权重，训练`result.json`的`checkpoint_sha256`指向last；best分别在更新7500/9500。原真实ACT服务和仿真客户端都固定校验last，上游ACT构造器也固定读取名为`policy_last.ckpt`的文件。主代理本轮为服务增加`--checkpoint best|last`（默认last兼容诊断），为单布局正式入口增加同名参数（默认best），仿真端比对服务协议中的权重文件名与SHA256。服务端在本次新输出目录中以符号链接将所选文件映射为上游需要的`policy_last.ckpt`，同时链接原统计量；不改第三方源码及训练产物。正式对照须两端显式选择best；单动作联通和正式权重闭环仍待GPU验收。本轮未改Lift或RoboDojo子模块，未commit、push或发布。
+
 ## 2026-11-29：后续ACT训练的终端进度输出
 
 主代理确认无运行中的`train_act.py`进程后修改后续入口：启动时打印预算、训练帧数、固定valid位置、GPU UUID和输出位置；默认每100次更新输出最近窗口的训练L1/KL/总损失和裁剪前梯度范数均值、已用时间及粗略ETA（`--log-every`仅改变打印频率）；每次valid20验证输出当前指标、历史最佳valid20 L1与更新数、是否保存best。逐次`metrics.jsonl`、选模和训练算法不因打印改变。已结束的`train20_v1`保持原源码与产物，不回填终端信息。
