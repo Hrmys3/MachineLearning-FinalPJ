@@ -42,6 +42,8 @@ python scripts/pusht/train/train_act.py --budget train20 --updates 1 --val-every
 
 训练运行须另外传`--gpu-uuid <GPU_UUID>`，并根据要冻结的实验方案指定`--updates`、`--val-every`、`--batch-size`、`--seed`和全新输出目录。脚本在初始化CUDA前再次检查目标卡UUID、显存占用与利用率。短更新只验收链路，不作为正式模型或valid20成绩；正式预算参数应在长训练前固定，不沿用短检查的1次更新。
 
+训练入口默认每100次更新向终端输出最近窗口的L1、KL、总损失和裁剪前梯度范数均值；可用`--log-every`只调整输出频率，不改变训练或`metrics.jsonl`逐次记录。每次valid20验证后输出当前L1/KL/总损失、历史最低valid20 L1对应的best更新数、是否保存新best、已用时间与粗略剩余时间；启动时输出数据预算、帧数、GPU UUID和输出路径。剩余时间是根据当前平均耗时估计，包含验证开销，早期可能不稳定。完整数据以`metrics.jsonl`和运行目录下的`parameters.yaml`为准；已有train20_v1使用其启动时的源码快照，不回填终端输出。
+
 ## 已完成检查及证据范围
 
 以下为2026-11-07用户按指导执行并反馈的结果；文档更新时只复核源码和必要的CPU检查，不把终端反馈写成新的GPU实验。

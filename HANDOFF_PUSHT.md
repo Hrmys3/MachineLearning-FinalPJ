@@ -1,5 +1,11 @@
 # Push-T 项目交接
 
+## 2026-11-29：后续ACT训练的终端进度输出
+
+主代理确认无运行中的`train_act.py`进程后修改后续入口：启动时打印预算、训练帧数、固定valid位置、GPU UUID和输出位置；默认每100次更新输出最近窗口的训练L1/KL/总损失和裁剪前梯度范数均值、已用时间及粗略ETA（`--log-every`仅改变打印频率）；每次valid20验证输出当前指标、历史最佳valid20 L1与更新数、是否保存best。逐次`metrics.jsonl`、选模和训练算法不因打印改变。已结束的`train20_v1`保持原源码与产物，不回填终端信息。
+
+为验证实际打印，主代理在实时空闲的GPU3（完整UUID见本节下文短验收记录，同卡2MiB/0%）用独立目录`outputs/pusht/checks/train_log_smoke_20261129_v1/`运行train20、1次更新、`--log-every 1`。启动、valid0、train1、valid1四类行均实际输出；valid20 L1 0.920905→0.911148，训练loss 66.849617、裁剪前grad norm 1302.143，日志与终端一致。结果ok:true、checkpoint重载推理(1,50,14)、退出码0，GPU3结束2MiB/0%。此为打印功能检查，不是新正式训练；小型记录`experiments/pusht/train_log_smoke_20261129/summary.json`。本轮未修改Lift或RoboDojo子模块，未commit、push或发布。
+
 ## 2026-11-29：ACT训练指标自动绘图
 
 主代理检查时未发现运行中的`train_act.py`进程或`train20_v1`输出目录，因此直接为后续训练入口接入`mlpj.pusht.plot_training`：每次valid20验证并完成best checkpoint选择后，按`metrics.jsonl`原子更新`training_curves.png`；训练结束再次保存。四图显示train/valid20的L1、KL、总损失和训练梯度范数，按valid20有效动作L1标记best更新数。独立CPU入口`scripts/pusht/train/plot_act_metrics.py`可为已结束运行补图，不改日志、权重或当时执行源码。已给train20/train50两次更新诊断各补一张图，PNG可打开并目视核对best=2、训练/验证点各2；这不构成新的训练实验。后续训练快照已包含绘图源码。本轮没有占用GPU、修改第三方子模块或Lift；未commit、push或发布。

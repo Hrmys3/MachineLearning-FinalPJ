@@ -90,6 +90,7 @@ def main(args):
             setattr(cfg, key, value)
         parameters = {"budget": args.budget, "seed": args.seed, "updates": args.updates,
                       "val_every": args.val_every, "batch_size": args.batch_size,
+                      "log_every": args.log_every,
                       "train_episode_ids": train_ids, "stats_episode_ids": train_ids,
                       "valid_episode_ids": valid_ids, "heldout_episode_ids": split["heldout20"],
                       "fixed_validation_positions": positions, "model_selection": "valid20_masked_l1",
@@ -116,6 +117,12 @@ def main(args):
         index, uuid, used, util = [v.strip() for v in before.strip().split(",")]
         if uuid != args.gpu_uuid or int(used) >= 10 or int(util) != 0:
             raise RuntimeError("selected GPU is not idle")
+        print(f"[start] budget={args.budget} train_episodes={len(train_ids)} "
+              f"train_frames={sum(len(train.episodes[i][0]) for i in train_ids)} "
+              f"valid_episodes={len(valid_ids)} valid_positions={len(valid)} "
+              f"updates={args.updates} batch={args.batch_size} seed={args.seed} "
+              f"val_every={args.val_every} log_every={args.log_every} "
+              f"gpu={uuid} output={out}", flush=True)
         torch.set_num_threads(4)
         torch.backends.cudnn.allow_tf32 = False
         torch.backends.cuda.matmul.allow_tf32 = False
@@ -154,15 +161,26 @@ def main(args):
 
         best_l1 = float("inf")
         best_update = None
+        train_started = time.perf_counter()
+        recent = {key: 0.0 for key in ("l1", "kl", "loss", "grad_norm")}
+        recent_count = 0
         for update in range(args.updates + 1):
             if update == 0 or update % args.val_every == 0 or update == args.updates:
                 metrics = evaluate()
                 with (out / "metrics.jsonl").open("a") as file:
                     file.write(json.dumps({"kind": "valid20", "update": update, **metrics}) + "\n")
-                if metrics["l1"] < best_l1:
+                improved = metrics["l1"] < best_l1
+                if improved:
                     best_l1, best_update = metrics["l1"], update
                     torch.save(policy.state_dict(), out / "policy_best.ckpt")
                 plot_metrics(out / "metrics.jsonl", out / "training_curves.png", best_update)
+                elapsed = time.perf_counter() - train_started
+                eta = elapsed / update * (args.updates - update) if update else None
+                eta_text = f" eta~={eta:.1f}s" if eta is not None else ""
+                print(f"[valid20] update={update}/{args.updates} "
+                      f"l1={metrics['l1']:.6f} kl={metrics['kl']:.6f} loss={metrics['loss']:.6f} "
+                      f"best_l1={best_l1:.6f}@{best_update} saved_best={improved} "
+                      f"elapsed={elapsed:.1f}s{eta_text}", flush=True)
             if update == args.updates:
                 break
             policy.train()
@@ -178,6 +196,21 @@ def main(args):
                     "episode_ids": [int(i) for i in ids], "l1": float(losses["l1"].item()),
                     "kl": float(losses["kl"].item()), "loss": float(losses["loss"].item()),
                     "grad_norm": float(grad.item())}) + "\n")
+            for key, value in (("l1", losses["l1"]), ("kl", losses["kl"]),
+                               ("loss", losses["loss"]), ("grad_norm", grad)):
+                recent[key] += float(value.item())
+            recent_count += 1
+            if (update + 1) % args.log_every == 0 or update + 1 == args.updates:
+                elapsed = time.perf_counter() - train_started
+                eta = elapsed / (update + 1) * (args.updates - update - 1)
+                print(f"[train] update={update + 1}/{args.updates} window={recent_count} "
+                      f"l1={recent['l1']/recent_count:.6f} "
+                      f"kl={recent['kl']/recent_count:.6f} "
+                      f"loss={recent['loss']/recent_count:.6f} "
+                      f"grad_norm={recent['grad_norm']/recent_count:.3f} "
+                      f"elapsed={elapsed:.1f}s eta~={eta:.1f}s", flush=True)
+                recent = {key: 0.0 for key in recent}
+                recent_count = 0
         torch.save(policy.state_dict(), out / "policy_last.ckpt")
         del optimizer, policy
         gc.collect()
@@ -213,8 +246,9 @@ if __name__ == "__main__":
     parser.add_argument("--val-every", type=int, required=True)
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--log-every", type=int, default=100)
     parser.add_argument("--prepare-only", action="store_true")
     args = parser.parse_args()
-    if min(args.updates, args.val_every, args.batch_size) < 1:
-        parser.error("updates, val-every and batch-size must be positive")
+    if min(args.updates, args.val_every, args.batch_size, args.log_every) < 1:
+        parser.error("updates, val-every, batch-size and log-every must be positive")
     raise SystemExit(main(args))

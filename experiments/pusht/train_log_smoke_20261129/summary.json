@@ -1,0 +1,14 @@
+{
+  "scope": "one-update terminal progress logging acceptance; not formal training",
+  "output": "outputs/pusht/checks/train_log_smoke_20261129_v1",
+  "budget": "train20",
+  "updates": 1,
+  "log_every": 1,
+  "validation_l1_at_0": 0.9209050345538866,
+  "validation_l1_at_1": 0.9111481669810739,
+  "train_loss_at_1": 66.84961700439453,
+  "train_grad_norm_at_1": 1302.1431884765625,
+  "result_ok": true,
+  "gpu_after_mib": 2,
+  "gpu_after_utilization_percent": 0
+}
