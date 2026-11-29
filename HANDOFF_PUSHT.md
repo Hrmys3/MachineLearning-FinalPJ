@@ -1,5 +1,9 @@
 # Push-T 项目交接
 
+## 2026-11-29：ACT训练指标自动绘图
+
+主代理检查时未发现运行中的`train_act.py`进程或`train20_v1`输出目录，因此直接为后续训练入口接入`mlpj.pusht.plot_training`：每次valid20验证并完成best checkpoint选择后，按`metrics.jsonl`原子更新`training_curves.png`；训练结束再次保存。四图显示train/valid20的L1、KL、总损失和训练梯度范数，按valid20有效动作L1标记best更新数。独立CPU入口`scripts/pusht/train/plot_act_metrics.py`可为已结束运行补图，不改日志、权重或当时执行源码。已给train20/train50两次更新诊断各补一张图，PNG可打开并目视核对best=2、训练/验证点各2；这不构成新的训练实验。后续训练快照已包含绘图源码。本轮没有占用GPU、修改第三方子模块或Lift；未commit、push或发布。
+
 ## 2026-11-29：固定划分train50少量更新验收
 
 主代理在启动前确认物理GPU3完整UUID `GPU-0b9f2b02-f653-5a07-7c23-9c8640fa5e62`、2MiB/0%，脚本启动后再次守卫；在独立目录`outputs/pusht/train/train50_smoke_20261129_v1/`运行train50、batch1、seed0、2次更新、每2次valid20验证。训练/统计量编号与固定train50一致，valid20独立、heldout20未参与；固定验证60个位置。update0/2有效动作L1为0.922556→0.914469，两个训练更新的损失及梯度有限。best在update2；last checkpoint SHA256 `ae07e325eddf93cea5d7401debe242f26e6570b60d6c472fad568dbcf976e1e5`，重建模型加载后推理(1,50,14)且有限。两端口径与train20短验收一致，但两个2次更新的损失不应比较为正式预算结果。运行`ok:true`、退出码0，结束后GPU3为2MiB/0%。小型摘要`experiments/pusht/train50_short_20261129/summary.json`；完整冻结参数、指标与权重保留输出目录。train20和train50短链路均已验收，下一步应冻结两套长训练更新数、batch、验证间隔与独立输出位置，再启动正式训练；本轮未启动长训练。未改Lift、第三方子模块或训练代码，未commit、push或发布。

@@ -25,6 +25,14 @@ PY
 
 `scripts/pusht/train/train_act.py`读取`configs/pusht/splits_v1.json`，支持train20和train50，分别以对应训练集全部真实帧计算14维状态/动作统计量；valid20只用于固定帧验证和按有效动作元素平均L1选模，heldout20不进入此流程。训练每次先均匀选训练episode，再选其中随机帧；动作标签保持同索引，预测块50，三路相机顺序为头部、右腕、左腕。验证固定为valid20每条示范的首、中、末帧；验证随机状态与训练隔离。每次运行保存源文件快照、数据/划分SHA256、配置、统计量、逐次指标和best/last checkpoint，已有输出目录拒绝覆盖。
 
+每次valid20验证写入`metrics.jsonl`后，入口更新`training_curves.png`；四个面板显示训练与验证L1、KL、总损失，以及训练梯度范数，红色虚线标记按valid20 L1选出的最佳checkpoint更新数。训练完成后再保存一次最终图。绘图从日志读取，先写临时PNG再替换已有图；不修改指标或checkpoint。对于绘图功能加入前已结束的运行，可在仓库根目录用CPU补图：
+
+```bash
+python scripts/pusht/train/plot_act_metrics.py --run-dir outputs/pusht/train/<RUN_DIR>
+```
+
+已启动的训练应继续使用其启动时的脚本，结束后再执行补图命令，不在运行中修改其源码。
+
 从仓库根目录、已准备Push-T训练依赖的Python环境执行。CPU预备检查示例：
 
 ```bash

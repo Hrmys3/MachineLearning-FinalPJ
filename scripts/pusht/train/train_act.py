@@ -57,6 +57,7 @@ def main(args):
     from detr.main import get_args_parser
     from mlpj.pusht.act_data import ACT_CAMERA_NAMES
     from mlpj.pusht.act_training import valid_act_losses
+    from mlpj.pusht.plot_training import plot_metrics
 
     result = {"ok": False, "scope": "formal fixed-split ACT training", "budget": args.budget}
     started = time.perf_counter()
@@ -72,7 +73,7 @@ def main(args):
         source_dir = out / "sources"
         source_dir.mkdir()
         for path in [Path(__file__), split_path, *(ROOT / "src/mlpj/pusht" / name for name in
-                      ("act_data.py", "act_dataset.py", "act_training.py"))]:
+                      ("act_data.py", "act_dataset.py", "act_training.py", "plot_training.py"))]:
             shutil.copy2(path, source_dir / path.name)
         data_hashes = {str(i): digest(base / f"episode_{i:07d}.hdf5") for i in train_ids + valid_ids}
         with (out / "dataset_stats.pkl").open("wb") as file:
@@ -161,6 +162,7 @@ def main(args):
                 if metrics["l1"] < best_l1:
                     best_l1, best_update = metrics["l1"], update
                     torch.save(policy.state_dict(), out / "policy_best.ckpt")
+                plot_metrics(out / "metrics.jsonl", out / "training_curves.png", best_update)
             if update == args.updates:
                 break
             policy.train()
@@ -191,6 +193,7 @@ def main(args):
         result.update(ok=True, updates=args.updates, best_update=best_update, best_valid_l1=best_l1,
                       checkpoint_sha256=digest(out / "policy_last.ckpt"),
                       prediction_shape=list(pred.shape), physical_index=int(index))
+        plot_metrics(out / "metrics.jsonl", out / "training_curves.png", best_update)
         return 0
     except BaseException as exc:
         result["error"] = repr(exc)

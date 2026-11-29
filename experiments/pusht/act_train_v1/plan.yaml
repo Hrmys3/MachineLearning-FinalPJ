@@ -1,0 +1,13 @@
+data_revision: 1127bda94f172d757386945af3eb3a6754d1a4e6
+split: configs/pusht/splits_v1.json
+training_entry: scripts/pusht/train/train_act.py
+budgets: [train20, train50]
+seed: 0
+batch_size: 1
+updates: 10000
+val_every: 500
+model_selection: valid20_masked_l1
+heldout20_usage: after_model_selection
+outputs:
+  train20: outputs/pusht/train/train20_v1
+  train50: outputs/pusht/train/train50_v1

@@ -122,6 +122,8 @@ python scripts/pusht/train/train_act_smoke.py \
 
 固定划分训练入口为`scripts/pusht/train/train_act.py`，支持train20或train50，valid20用于模型选择，heldout20不进入训练或选模。先用`--prepare-only`在CPU核对输入和统计量；正式训练须显式指定更新次数、验证间隔、输出目录和空闲GPU UUID。上游 ACT 的原入口包含额外动作移位、全数据统计及连续编号假设，不能直接作为本项目的固定划分训练入口。下载、数据契约及运行说明见 [Push-T 数据与 ACT 适配](docs/pusht/DATA_AND_ACT.md)；闭环评测布局、目标覆盖率和成功判定见 [Push-T 评测协议](docs/pusht/EVAL_PROTOCOL.md)。下文的数据准备、ACT源码、训练和评测命令均属于 Lift。
 
+后续Push-T训练在每次valid20验证后更新`training_curves.png`，并在结束时保存最终图；已结束运行可用`scripts/pusht/train/plot_act_metrics.py --run-dir <RUN_DIR>`从`metrics.jsonl`补图。
+
 ## 数据准备
 
 ### 数据来源
