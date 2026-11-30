@@ -113,3 +113,16 @@ PY
 真实模型部署的离线对照已在显式FP32下通过三帧检查；默认设置的内存布局相关差异和一次夹爪越界被单独保留，详情见[部署对照](ACT_DEPLOYMENT_CHECK.md)。真实模型服务与EvalEnv的单动作联动已通过，并完成固定布局0的51动作跨块短回合，实际网络前向2次、物理步510次，T未移动且无任务成功，详见[联通与短回合说明](ACT_EVAL_LINK.md)。下一步核对示范与仿真契约、初态恢复，并准备正式预算数据及验证协议。每次GPU运行前仍需检查实时空闲。尚无正式Push-T训练权重、成功率或保留集结果。
 
 Push-T不导入Lift代码；独立维护机器人、25Hz控制、相机、14维动作、环境依赖与实验资源。mlpj包壳、common、根文档和Git历史仍共享。`pusht`分支隔离开发历史，不能隔离本机Python环境、资源文件或GPU，细则见[结构说明](../REPOSITORY_LAYOUT.md)。
+
+
+## 固定训练样本的隐变量与动作分布审计
+
+`scripts/pusht/checks/audit_act_interventions.py`对训练目录中的best权重做离线诊断；示范79、93须属于该次训练划分。先检查GPU实时空闲，从仓库根目录运行并指定新目录：
+
+```bash
+python scripts/pusht/checks/audit_act_interventions.py \
+  --run-dir outputs/pusht/train/train50_v1 \
+  --gpu-uuid <GPU_UUID> --output outputs/pusht/checks/act_interventions_new
+```
+
+输出包含133种z干预的完整动作、有限差分敏感度、每条训练示范首/中/末150位置的Active Units、全部真实帧及非重叠动作块分布，并保存来源哈希和脚本快照。μ±3σ与单维±3属于放大诊断，不能当部署输入。静止比例以相邻动作绝对差阈值定义，臂单位rad、夹爪为归一化值；跨episode不计算差分。原始14维L1与范数混合关节/夹爪量纲，须结合逐维指标，不与归一化验证L1直接比较。常值中位数基线误差低不能证明闭环有效。
