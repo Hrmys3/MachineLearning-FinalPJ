@@ -1,5 +1,39 @@
 # Push-T 项目交接
 
+## 2026-12-02：修复Push-T ACT动作头读取首层的问题
+
+用户授权后，修改XPolicyLab的policy/ACT/detr/models/detr_vae.py两个Transformer调用分支，将[0]改为[-1]，明确选择标准化末层；动作头与is_pad_head同步使用该表示，Transformer按层张量接口和模型参数形状不变。补丁保存为env/pusht/xpolicylab-act-final-layer.patch，以便固定上游检出重建；当前副本已应用，reverse --check通过。没有修改Lift、旧权重或训练参数，没有启动训练/仿真。
+
+新增tests/pusht/test_act_decoder_output.py，在pusht_sim环境CPU执行真实DETRVAE与7层小Transformer、合成图像特征、batch1的前向/L1反向；开启/关闭中间层返回两种模式均通过。动作头输入逐值等于末层，输出(1,5,14)，七层Decoder均有有限且非零动作梯度。这是结构回归，不代表正式512维模型或真实数据重训改善。初始扩展夹具测试batch2及无图像路径时发现上游位置编码batch重复和二维输入形状限制，当前回归限定实际图像batch1路径，本轮未扩展修复。
+
+修复改变旧权重的前向语义，即使state_dict形状兼容也不能作为原train20/train50基线的复现。复现旧结果须使用历史源码；后续修复实验使用独立输出与记录补丁/源码哈希。下一步再做真实数据单batch修复对照，暂未运行。补丁检查、CPU回归与git diff --check通过，未commit/push/发布。
+
+## 2026-12-02：仅静态核查Decoder接口与历史
+
+用户要求暂停复杂实验，本轮只读源码/Git，未使用GPU、未修改实现或权重。XPolicyLab不是浅克隆；对transformer.py和detr_vae.py使用git log --follow，以及--all历史搜索，两文件均仅在根提交3e6cd252fd1e8eace576d39e17969a82d019a823（2026-07-04 Initial commit）出现。该提交已经同时具有return hs、build中return_intermediate_dec=True以及两条调用分支末尾[0]。因此只能把问题追溯到该仓库首次导入；没有历史证据证明曾从(hs,memory)改为hs，或后来才打开中间层返回。更早的来源演变尚未确认。
+
+ACT目录内build_transformer唯一调用方是DETRVAE构造；模型forward的图像/无图像两分支都用[0]，动作头和is_pad_head共享选中的hs。CVAE encoder直接使用TransformerEncoder，不受这一外层返回接口修改影响。Decoder按ModuleList从浅到深运行，逐层追加self.norm(output)，最后一项用末层标准化结果替换，再stack；Transformer仅交换batch/时间维，故[-1]明确对应标准化后的末层。关闭中间层返回时形状为(1,B,K,D)，[0]才等于末层；当前build硬编码True，构造器默认False并未生效。现训练L1/KL没有中间层辅助监督。
+
+最小候选修复是在DETRVAE两个分支把[0]改为[-1]，保持Transformer的按层张量接口不变；另一选择是在build关闭中间层返回，但会改变层轴长度。前者更局部，仍须后续独立验证，不能直接切换旧权重推理并当作修复成果。本轮不实施修复。反向传播按实际依赖正常工作，后六层零动作梯度是层选择的结果；与潜变量退化的因果联系仍待验证。
+
+静态旁查发现third_party/lift/act_lift具有同样return hs/return_intermediate_dec=True/[0]组合，当前Lift配置dec_layers=4；已在HANDOFF_LIFT单独记录风险，未跑Lift或改其实现，不能把Push-T的108张量动态结果直接移用于Lift历史训练。此次仅更新两份交接，未commit/push/发布。
+
+## 2026-12-02：train50梯度与单步更新审计
+
+新增`scripts/pusht/checks/audit_act_gradients.py`，证据在`outputs/pusht/checks/act_gradients_train50_v1/{result,verification}.json`及输入/脚本快照。使用train50 best、训练示范79首帧、50个有效动作、seed0、train模式，在同一计算图分别计算L1/KL梯度，再以完整损失backward、全局范数裁剪1.0和新建AdamW做一次仅内存更新；没有修改正式checkpoint、配置或第三方实现，也未启动仿真/正式训练。
+
+动作L1=0.661835、KL=0.051111、总损失1.172943，裁剪前梯度范数72.98235。第1层Decoder动作梯度范数17.49219、参数更新L2为0.0188175；第2—7层共108个参数张量均requires_grad且位于optimizer内，但动作/总损失梯度为全零张量（不是None），KL梯度为None，单步参数变化严格为0。Query动作梯度0.0014365、更新0.00135087；action_head梯度4.81974、更新0.000847305；latent_out_proj梯度0.0115519；CVAE encoder动作梯度0.0139704、未加权KL梯度3.16754，实际KL权重10。说明潜变量分支未完全断梯度，但本样本KL梯度远强于重建梯度，尚不能推断历史因果关系。视觉和状态分支亦有非零梯度/更新。
+
+核对冻结parameters.yaml记录的XPolicyLab提交5d0be149及空的历史xpolicylab.diff，当前transformer/detr_vae/act_policy/main四文件逐字节匹配该提交；历史训练入口没有Decoder辅助损失。因此首层选择与正式训练记录一致。此单步使用新优化器、没有历史动量，不冒充历史更新重放；lr1e-5与weight_decay1e-4乘积为1e-9，本次FP32零梯度参数的衰减没有产生可测更新。所有输入/源码/checkpoint运行前后SHA256一致。GPU6启动与退出均3MiB/0%，退出码0；语法、独立108张量断言和diff检查通过。
+
+已确认后六层没有动作监督；尚未证明这就是近常值输出或闭环失败的唯一原因。下一步建立独立末层输出修复对照，先验证7层梯度，再用相同初始化/固定batch比较原版与修复版过拟合；不能只切换旧checkpoint推理层并称为修复训练成果。本轮仅修改诊断脚本及Push-T文档，未commit/push/发布。
+
+## 2026-12-01：train50时间查询审计与Decoder层索引发现
+
+新增`scripts/pusht/checks/audit_act_queries.py`，输出`outputs/pusht/checks/act_queries_train50_v1/`。固定train50 best、训练示范79/93首帧和z=0；原始/反转/重复查询与再次原始前向，保存每层隐状态、动作头实际输入、原始及归一化动作、逐维误差、输入/源码/权重哈希与脚本快照。50×512查询行全部不同，最小两行L2距离29.375；每次前向7层都核验query_pos等于所选查询。两次原始输出完全一致；查询反转后逆序对齐与原始动作最大差均2.384e-7；重复查询的动作时间范围为0。说明查询确实影响输出位置，不能说查询丢失或重复广播。两样本原始动作跨时间平均std约0.00243，而真实动作约0.131；原始L1为0.30848/0.33289，归一化L1为0.69966/0.74504，仅适用于这两个动作块。
+
+关键实现发现：当前transformer.py的build开启return_intermediate_dec=True，Transformer.forward返回hs张量（7,batch,50,512）；DETRVAE.forward在调用后直接取[0]，因此动作头使用标准化后的第1层，而非第7层。7层均执行，但后6层结果未用于当前动作预测。CPU以保存层输出与checkpoint的decoder.norm参数独立复算，动作头输入与第1层最大差9.54e-7/4.77e-7，与第7层最大差4.60/4.56；证据另存head_layer_verification.json。不能把后6层隐藏状态变化当成对最终动作的贡献；训练梯度是否缺失须下一步实际backward检查。本轮未修第三方实现或重训，现有实验来源不变；首层输出已含小幅时间差异，动作头也保留小幅差异，不支持“50个query完全不起作用”。下一步优先检查该索引路径的各层梯度，再设计独立修复对照。GPU6启动前3MiB/0%，退出码0且结束3MiB/0%；语法与diff检查通过，未commit/push/发布。
+
 ## 2026-11-30：train50隐变量干预、Active Units与动作分布
 
 新增`scripts/pusht/checks/audit_act_interventions.py`，对train50 best做固定训练样本诊断；保持权重、训练配置和原始数据不变。输出`outputs/pusht/checks/act_interventions_train50_v2/`保存执行脚本、权重/配置/统计量/50条训练HDF5哈希、固定样本位置、完整干预动作和z、AU均值/方差及动作统计。v1因NPZ字段mu重名在保存时失败，保留其目录；修正保存名后v2退出码0。GPU6启动前与内部均检查空闲，结束3MiB/0%。未使用heldout或启动仿真。

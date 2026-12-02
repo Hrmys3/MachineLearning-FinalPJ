@@ -126,3 +126,43 @@ python scripts/pusht/checks/audit_act_interventions.py \
 ```
 
 输出包含133种z干预的完整动作、有限差分敏感度、每条训练示范首/中/末150位置的Active Units、全部真实帧及非重叠动作块分布，并保存来源哈希和脚本快照。μ±3σ与单维±3属于放大诊断，不能当部署输入。静止比例以相邻动作绝对差阈值定义，臂单位rad、夹爪为归一化值；跨episode不计算差分。原始14维L1与范数混合关节/夹爪量纲，须结合逐维指标，不与归一化验证L1直接比较。常值中位数基线误差低不能证明闭环有效。
+
+
+## 动作时间查询审计
+
+固定train50 best、训练示范79/93首帧与z=0，保存原始、反转、重复query的逐层Decoder隐状态和动作头输入：
+
+```bash
+python scripts/pusht/checks/audit_act_queries.py \
+  --run-dir outputs/pusht/train/train50_v1 \
+  --gpu-uuid <GPU_UUID> --output outputs/pusht/checks/act_queries_new
+```
+
+运行前确认GPU实时空闲，输出目录须不存在。反转/重复查询只用于机制诊断；反转后再还原顺序的误差用于检查置换关系，不能把干预L1当正常模型成绩。该脚本重复原始前向验证确定性，保存源码/输入/权重哈希。读取结果时必须核对实际action_head输入来自哪一层，不能假定7层Decoder的最终一层被用于动作预测。
+
+
+### ACT 分层梯度诊断
+
+在已验证的策略环境、仓库根目录执行；入口在CUDA初始化前核查GPU UUID、显存小于10MiB且利用率为0，输出目录必须不存在：
+
+```bash
+python scripts/pusht/checks/audit_act_gradients.py \
+  --run-dir outputs/pusht/train/train50_v1 \
+  --gpu-uuid <GPU_UUID> \
+  --output outputs/pusht/checks/act_gradients_new
+```
+
+入口固定训练示范79的首帧、50个动作与seed0，用train模式分别审计重建L1、KL和总损失的逐参数梯度，记录裁剪前后范数、优化器参数组及一次内存更新差值。保存输入、脚本和资源SHA256，不保存或覆盖更新后的模型。使用新AdamW，不能重放历史优化器动量；零梯度与无梯度分别报告，参数变化须结合权重衰减解释。当前实测后六层108个参数张量动作梯度及单步变化均为0；完整结果和历史源码核验见`outputs/pusht/checks/act_gradients_train50_v1/`。该发现需要独立修复训练对照，不能直接解释全部闭环失败。
+
+
+### Decoder末层输出修复
+
+Push-T固定XPolicyLab检出需应用`env/pusht/xpolicylab-act-final-layer.patch`；补丁相对于XPolicyLab根目录，修改DETRVAE两个分支为读取`[-1]`，保持按层返回接口。新检出且尚未应用时运行：
+
+```bash
+git -C third_party/pusht/RoboDojo/XPolicyLab apply --check ../../../../env/pusht/xpolicylab-act-final-layer.patch
+git -C third_party/pusht/RoboDojo/XPolicyLab apply ../../../../env/pusht/xpolicylab-act-final-layer.patch
+python -m unittest tests.pusht.test_act_decoder_output -v
+```
+
+当前工作副本已应用，不要重复应用。CPU回归仅验证合成图像特征、batch1的小模型末层选择与七层动作梯度。旧checkpoint形状仍兼容，但前向语义变化；旧实验需历史源码复现，新实验使用独立输出和源码/补丁哈希，不能将切换旧权重输出层当作重训结果。Lift实现未随此补丁修改。

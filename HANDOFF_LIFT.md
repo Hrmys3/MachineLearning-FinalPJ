@@ -1,5 +1,11 @@
 # Lift 项目交接
 
+## 2026-12-02：ACT输出层选择的静态风险提示
+
+Push-T静态接口追踪时，旁查当前third_party/lift/act_lift/detr/models源码发现相同组合：transformer.py返回按层张量hs、build_transformer硬编码return_intermediate_dec=True，detr_vae.py图像与无图像分支使用调用结果[0]。Decoder按浅到深堆叠标准化输出，故当前源码动作头选择首层。configs/lift/default.yaml的dec_layers=4；应在后续Lift审计中核对历史运行的源码快照和实际配置，再判断具体历史模型受影响范围。不能直接将Push-T七层/108参数张量的动态梯度证据套用于Lift。
+
+本轮只读静态核查，没有修改Lift代码、配置或权重，没有运行训练/仿真，也不改写历史成绩与来源提交。候选修复为调用处选择[-1]，但本轮未实施；后续须独立版本与验证，不能用旧checkpoint直接切层并声称训练修复有效。此条与HANDOFF_PUSHT同步记录共同实现风险，未commit/push/发布。
+
 更新时间：2026-11-07。本文写给没有历史上下文的新会话。先阅读本文，再检查实际文件；不要把计划、历史探索或一次调试成功当成已经完成的正式实验。
 
 ## 维护范围与当前入口
