@@ -124,6 +124,7 @@ python scripts/pusht/train/train_act_smoke.py \
 
 后续Push-T训练在每次valid20验证后更新`training_curves.png`，并在结束时保存最终图；已结束运行可用`scripts/pusht/train/plot_act_metrics.py --run-dir <RUN_DIR>`从`metrics.jsonl`补图。
 训练终端默认每100次更新报告窗口平均损失和梯度范数，每次valid20验证报告当前与最佳指标；完整逐次指标仍保存在`metrics.jsonl`。
+固定单batch的首层/末层Decoder对照使用`scripts/pusht/train/overfit_act_batch.py`；输入准备、运行命令和诊断边界见[Push-T数据与ACT说明](docs/pusht/DATA_AND_ACT.md)。
 
 ## 数据准备
 

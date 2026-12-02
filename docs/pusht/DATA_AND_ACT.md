@@ -166,3 +166,38 @@ python -m unittest tests.pusht.test_act_decoder_output -v
 ```
 
 当前工作副本已应用，不要重复应用。CPU回归仅验证合成图像特征、batch1的小模型末层选择与七层动作梯度。旧checkpoint形状仍兼容，但前向语义变化；旧实验需历史源码复现，新实验使用独立输出和源码/补丁哈希，不能将切换旧权重输出层当作重训结果。Lift实现未随此补丁修改。
+
+
+### 固定单batch过拟合对照入口
+
+`scripts/pusht/train/overfit_act_batch.py`仅诊断训练样本拟合，不使用valid20或heldout选模。默认从train50正式运行读取模型配置与训练统计量，固定episode79、t=0、50动作、batch1、seed0，两个版本分别更新500次；第一层版与末层版共用逐字节一致的初始state_dict（新建ACT与ImageNet骨干，不加载正式训练checkpoint）、全损失L1+10×KL、原优化器、裁剪范数1.0。通过临时forward hook选择层，不修改第三方文件。每次更新重置相同种子，评估使用隔离的固定随机数；后验评估是固定随机数采样重建，不是后验均值，先验为z=0。该入口需要CUDA，CPU仅提供数据准备与小模型测试。
+
+先做不占GPU的输入验收，新输出目录不得已存在：
+
+```bash
+python scripts/pusht/train/overfit_act_batch.py \
+  --prepare-only \
+  --output outputs/pusht/checks/overfit_batch_prepare_new
+```
+
+实时查询空闲GPU后填写完整UUID，再运行独立对照（此处只提供命令，不自动启动）：
+
+```bash
+nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv
+python scripts/pusht/train/overfit_act_batch.py \
+  --reference-run outputs/pusht/train/train50_v1 \
+  --episode 79 --timestep 0 --updates 500 \
+  --eval-every 50 --log-every 10 --seed 0 \
+  --gpu-uuid <GPU_UUID> \
+  --output outputs/pusht/checks/overfit_batch_first_final_v1
+```
+
+入口在CUDA初始化前再次核查显存小于10MiB且利用率为0。按顺序执行first/final，两者更新数相同；终端打印训练和评估L1/KL/总损失。输出包含parameters.yaml、源码快照/上游diff/资源哈希、同一输入batch与统计量、两版metrics.jsonl（逐更新裁剪前总梯度与逐层梯度）、原始14维动作轨迹NPZ、逐维原始及归一化误差、有效相邻动作变化误差、最终诊断权重和comparison.png。图中对比损失与左/右第2关节、左夹爪末次先验/后验轨迹；完整14维保存在NPZ中。first权重必须配合首层选择才能复现，诊断权重不能直接当正式部署模型。训练结束result.json核验初始参数哈希相同，并记录最终指标与checkpoint哈希；失败不得解释成训练通过。
+
+CPU小模型集成检查命令：
+
+```bash
+python -m unittest tests.pusht.test_act_batch_overfit tests.pusht.test_act_decoder_output -v
+```
+
+小模型检查覆盖两版各2次更新、首次层版后六层零梯度、末层版七层非零梯度、钩子移除、保存与绘图；其数值不作为真实Push-T训练结果。

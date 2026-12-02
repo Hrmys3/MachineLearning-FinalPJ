@@ -1,5 +1,11 @@
 # Push-T 项目交接
 
+## 2026-12-02：固定单batch原版/末层版对照入口
+
+新增scripts/pusht/train/overfit_act_batch.py与tests/pusht/test_act_batch_overfit.py。默认train50训练示范79首帧、50步、batch1、500更新；仅借用原运行配置和训练统计量，新建ACT/ImageNet初始化，两版加载同一初始state_dict并记录哈希，不加载旧训练权重。临时Transformer hook选择首/末层，保持实际修复文件不变；两版相同更新数、全损失/优化器/裁剪与逐更新随机种子。评估隔离固定后验采样种子，同时记录先验z=0；不混淆后验均值、验证集与训练样本误差。
+
+保存源码/数据/统计量哈希、输入batch、上游diff、逐更新训练/逐层梯度、定期先验/后验轨迹与逐维误差、最终诊断权重、对照图及结果。CPU prepare-only真实HDF5输入检查已在outputs/pusht/checks/overfit_batch_prepare_v2完成；测试以小模型在CPU各2次更新，确认相同初始化、原版后六层零梯度/修复版七层非零梯度、钩子清理与保存绘图；旧末层回归同时通过，共2项。未运行正式512维模型的GPU过拟合实验，因此目前不能报告修复后的真实动作拟合改善。README与DATA_AND_ACT记录入口；未修改第三方、Lift或正式训练入口，未commit/push/发布。下一步由用户实时确认GPU空闲后运行该入口并分析对照；不要立即把诊断权重用于正式评测。
+
 ## 2026-12-02：修复Push-T ACT动作头读取首层的问题
 
 用户授权后，修改XPolicyLab的policy/ACT/detr/models/detr_vae.py两个Transformer调用分支，将[0]改为[-1]，明确选择标准化末层；动作头与is_pad_head同步使用该表示，Transformer按层张量接口和模型参数形状不变。补丁保存为env/pusht/xpolicylab-act-final-layer.patch，以便固定上游检出重建；当前副本已应用，reverse --check通过。没有修改Lift、旧权重或训练参数，没有启动训练/仿真。
