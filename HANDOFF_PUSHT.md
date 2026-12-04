@@ -1,5 +1,19 @@
 # Push-T 项目交接
 
+## 2026-12-04：独立二维环境配置与最小验收完成
+
+在pusht_2d分支按用户授权克隆pusht_sim为本机pusht_2d，原环境包清单前后相同且pip check通过。副本移除Isaac Sim/Isaac Lab/CuRobo，保留Python3.11.17、torch2.7.0/CUDA12.6、torchvision0.22.0与NumPy1.26.0；安装LeRobot0.3.3、gym-pusht0.1.6、Gymnasium0.29.1、Pymunk6.11.1、TorchCodec0.3.0/PyAV15.1.0等固定依赖。完整解析后检查保留与新增包全部基础约束。克隆带来的packaging/setuptools/wheel重复元数据已在副本归档修复，最终无重复分发、pip check通过。
+
+版本、约束、287项安装快照及验收范围见[二维环境说明](env/pusht/pusht2d/README.md)，入口scripts/pusht/checks/pusht2d/check_environment.py；实际产物outputs/pusht/pusht2d/checks/environment_v1。固定种子reset、96×96图像、10次动作响应、11帧FFmpeg编码/TorchCodec解码、OpenCV读取通过；原生ACT合成batch2、预测100执行16、禁用ImageNet下载，前向损失与梯度有限，推理块[2,100,2]、单动作[2,2]通过，峰值allocated428.43MiB。GPU0预检空闲，退出后回到1MiB/0%；未操作X5训练GPU3。原生train/eval的--help导入通过。
+
+该版本ACT默认Decoder1层、仅单帧观测；不是作者7层模型复现。普通/headless OpenCV因上游依赖同时存在并固定同版本，已检查当前运行，但后续不可单独升级假设兼容。未下载真实示范或权重、未执行训练更新、未验收batch64或任务成功率；不是空白机器复现。下一步核验兼容数据revision、审计示范并生成独立split及训练统计。文档链接、语法及git diff --check通过，未commit/push/发布。
+
+## 2026-12-04：切换pusht_2d并冻结二维路线的讨论边界
+
+按用户指令从pusht的f20c2ba创建并切换pusht_2d；既有未提交修改、未跟踪文件与RoboDojo工作区修改全部保留，没有stash、提交或覆盖。分支不隔离数据、环境或GPU，不能据切换分支判断X5训练状态。
+
+新增[二维PushT＋LeRobot ACT路线](docs/pusht/PUSHT_2D_ROADMAP.md)：采用LeRobot原生ACT，作者实现仅作参考；环境/仿真→数据审计→模型诊断→20k基线→按证据延长与单变量对照→冻结后500初态测试。拟定166/20/20示范划分、独立开发/测试种子与二维目录边界，均尚未生成实际资源。未安装依赖、下载数据、启动训练或改动X5配置；仅文档与分支操作。链接与git diff --check通过。下一步是复核并锁定兼容软件版本，完成独立二维环境验收。未commit/push/发布。
+
 ## 2026-12-02：固定单batch原版/末层版对照入口
 
 新增scripts/pusht/train/overfit_act_batch.py与tests/pusht/test_act_batch_overfit.py。默认train50训练示范79首帧、50步、batch1、500更新；仅借用原运行配置和训练统计量，新建ACT/ImageNet初始化，两版加载同一初始state_dict并记录哈希，不加载旧训练权重。临时Transformer hook选择首/末层，保持实际修复文件不变；两版相同更新数、全损失/优化器/裁剪与逐更新随机种子。评估隔离固定后验采样种子，同时记录先验z=0；不混淆后验均值、验证集与训练样本误差。

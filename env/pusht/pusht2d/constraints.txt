@@ -1,0 +1,25 @@
+# Core constraints validated on 2026-12-04; scope and limitations in README.md.
+lerobot==0.3.3
+torch==2.7.0
+torchvision==0.22.0
+numpy==1.26.0
+opencv-python==4.11.0.86
+gym-pusht==0.1.6
+gymnasium==0.29.1
+pymunk==6.11.1
+pygame==2.6.1
+datasets==3.6.0
+rerun-sdk==0.22.1
+torchcodec==0.3.0
+packaging==24.2
+huggingface-hub==0.36.2
+av==15.1.0
+diffusers==0.35.2
+draccus==0.10.0
+opencv-python-headless==4.11.0.86
+# Keep the optional training logger within the original dependency generation.
+wandb==0.20.1
+pandas==2.2.3
+pyarrow==20.0.0
+setuptools==81.0.0
+wheel==0.45.1

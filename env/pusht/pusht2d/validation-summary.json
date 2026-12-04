@@ -1,0 +1,54 @@
+{
+  "scope": "environment and synthetic ACT computation only; no training or success evaluation",
+  "gpu_uuid": "GPU-81845841-5e80-d78d-eca9-6346f067585c",
+  "gpu_name": "NVIDIA GeForce RTX 4080 SUPER",
+  "reset_reproducible": true,
+  "rgb_shape": [
+    96,
+    96,
+    3
+  ],
+  "video_frames_decoded": 11,
+  "act_chunk_shape": [
+    2,
+    100,
+    2
+  ],
+  "act_action_shape": [
+    2,
+    2
+  ],
+  "loss": 66.54603576660156,
+  "loss_components": {
+    "l1_loss": 0.4579986035823822,
+    "kld_loss": 6.608803749084473
+  },
+  "finite_gradients": true,
+  "batch_size": 2,
+  "pretrained_backbone": false,
+  "n_decoder_layers": 1,
+  "peak_allocated_mib": 428.42626953125,
+  "torch_cuda": "12.6",
+  "versions": {
+    "lerobot": "0.3.3",
+    "torch": "2.7.0",
+    "torchvision": "0.22.0",
+    "numpy": "1.26.0",
+    "gym-pusht": "0.1.6",
+    "gymnasium": "0.29.1",
+    "pymunk": "6.11.1",
+    "pygame": "2.6.1",
+    "torchcodec": "0.3.0",
+    "av": "15.1.0",
+    "datasets": "3.6.0",
+    "packaging": "24.2"
+  },
+  "python": "3.11.17",
+  "source_environment_versions_unchanged": true,
+  "pip_check": "passed",
+  "duplicate_distribution_metadata": "none after repair",
+  "evidence": "outputs/pusht/pusht2d/checks/environment_v1",
+  "setup_logs": "outputs/pusht/pusht2d/environment_setup_v1",
+  "source_freeze_sha256": "f877dc325dd2ab10f8f056d3c34b8d81e77049b29a0c35e30cf2495f21ce6118",
+  "native_train_eval_help": "passed"
+}
