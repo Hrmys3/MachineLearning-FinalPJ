@@ -1,0 +1,163 @@
+{
+  "status": "passed",
+  "revision": "6e1d9c95aaf8abb19342e723935b6af7c54b5903",
+  "episodes": 206,
+  "frames": 25650,
+  "files": 418,
+  "bytes": 9493572,
+  "manifest_sha256": "ddb050b703591b4a375f0e9ae07393bea73883ac40112b9d3f65cbd6bd84e1f0",
+  "split_sha256": "2473b6d179fc921b8a461598e16c3116b283eb6b1ef341b21b2515b2b4f74b25",
+  "split_episodes": {
+    "train": 166,
+    "validation": 20,
+    "heldout": 20
+  },
+  "split_frames": {
+    "train": 20482,
+    "validation": 2668,
+    "heldout": 2500
+  },
+  "length_min_median_max": [
+    49,
+    122.0,
+    246
+  ],
+  "episodes_with_success_label": 0,
+  "episodes_with_done_label": 206,
+  "done_last_two_episodes": 206,
+  "duplicate_final_state_episodes": 0,
+  "episode_max_reward_range": [
+    0.8131517767906189,
+    0.9488797187805176
+  ],
+  "reader_chunk_checks": 18,
+  "orientation_diagnostics": [
+    {
+      "episode": 0,
+      "frame": 0,
+      "normal_error_px": 0.5826931010403336,
+      "vertical_flip_error_px": 58.96441326130533
+    },
+    {
+      "episode": 0,
+      "frame": 80,
+      "normal_error_px": 0.5954655228053846,
+      "vertical_flip_error_px": 14.090929168544466
+    },
+    {
+      "episode": 0,
+      "frame": 160,
+      "normal_error_px": 0.9827635738240049,
+      "vertical_flip_error_px": 39.34985691741419
+    },
+    {
+      "episode": 1,
+      "frame": 0,
+      "normal_error_px": 0.7587727286342139,
+      "vertical_flip_error_px": 11.407067572306808
+    },
+    {
+      "episode": 1,
+      "frame": 59,
+      "normal_error_px": 0.1822626771494446,
+      "vertical_flip_error_px": 8.797483819904784
+    },
+    {
+      "episode": 1,
+      "frame": 117,
+      "normal_error_px": 0.8777562735155535,
+      "vertical_flip_error_px": 22.157217689930807
+    },
+    {
+      "episode": 4,
+      "frame": 0,
+      "normal_error_px": 0.9013878188659973,
+      "vertical_flip_error_px": 11.52443057161611
+    },
+    {
+      "episode": 4,
+      "frame": 79,
+      "normal_error_px": 0.57230735226538,
+      "vertical_flip_error_px": 7.705676736465027
+    },
+    {
+      "episode": 4,
+      "frame": 158,
+      "normal_error_px": 0.8971493918435957,
+      "vertical_flip_error_px": 8.934571579392394
+    },
+    {
+      "episode": 5,
+      "frame": 0,
+      "normal_error_px": 0.6643841132959156,
+      "vertical_flip_error_px": 0.6643841132959156
+    },
+    {
+      "episode": 5,
+      "frame": 78,
+      "normal_error_px": 1.063870526818727,
+      "vertical_flip_error_px": 26.904376863390443
+    },
+    {
+      "episode": 5,
+      "frame": 156,
+      "normal_error_px": 0.8580367432783008,
+      "vertical_flip_error_px": 3.074124135231321
+    },
+    {
+      "episode": 6,
+      "frame": 0,
+      "normal_error_px": 0.6046119320475656,
+      "vertical_flip_error_px": 1.302719205164614
+    },
+    {
+      "episode": 6,
+      "frame": 34,
+      "normal_error_px": 0.6759586557239503,
+      "vertical_flip_error_px": 18.839610528079703
+    },
+    {
+      "episode": 6,
+      "frame": 68,
+      "normal_error_px": 0.7657379151929908,
+      "vertical_flip_error_px": 16.45467191648231
+    },
+    {
+      "episode": 7,
+      "frame": 0,
+      "normal_error_px": 0.9291292967074066,
+      "vertical_flip_error_px": 3.4443114333637137
+    },
+    {
+      "episode": 7,
+      "frame": 84,
+      "normal_error_px": 0.44972093071721814,
+      "vertical_flip_error_px": 22.7051034456037
+    },
+    {
+      "episode": 7,
+      "frame": 168,
+      "normal_error_px": 0.5194527614429705,
+      "vertical_flip_error_px": 4.461421987139102
+    }
+  ],
+  "limits": [
+    "Source labels are demonstration metadata, not trained policy success.",
+    "All heldout processing is structural integrity only; visual inspection and chunk checks use train.",
+    "LeRobot upstream metadata stats include all206: training integration must replace stats with train-only values.",
+    "No physical replay or training performed; chunk checks establish reader indexing, not source simulator causality."
+  ],
+  "source_commit": "f20c2ba932e550b37f349d04b3a839c3c248c9e3",
+  "working_tree": "pusht_2d, uncommitted task scripts",
+  "source_sha256": {
+    "scripts/pusht/data/pusht2d/audit_dataset.py": "ea121ab4c1ad84ff7aa2725b832532ece02bdc02add5c4f53c2e79560472de5d",
+    "scripts/pusht/data/pusht2d/download_dataset.py": "36c78e7638dbd3571821127dec2e41fddb720a49f584e057ce48044ebee96e3b",
+    "configs/pusht/pusht2d/dataset_v1.json": "7fca9f2b77a35a6b90ee4637d2b3d37497a93c69f759d28fbba6287f68cfbcf0"
+  },
+  "remote_verification": {
+    "status": "passed",
+    "files": 418,
+    "receipt_sha256": "98034879f64351b70dd952e3a32d4c87db3e54695b37f424a2560f14db6a1621"
+  },
+  "artifacts": "outputs/pusht/pusht2d/data_audit_v1/final_audit"
+}

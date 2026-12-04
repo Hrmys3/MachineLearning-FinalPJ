@@ -1,5 +1,13 @@
 # Push-T 项目交接
 
+## 2026-12-04：二维数据版本固定、完整性审计与划分完成
+
+在pusht_2d独立环境固定lerobot/pusht的v2.1提交6e1d9c95aaf8abb19342e723935b6af7c54b5903，匹配LeRobot0.3.3；418文件/9,493,572字节全部通过远端LFS或Git blob哈希校验。206条、25,650帧的索引/时间戳/数值/动作范围及全部视频解码通过；18处原生读取器动作块、padding、TorchCodec/PyAV图像一致性通过。训练样本拼图与方向诊断通过；未训练或重放物理成功率。
+
+固定seed20261204的166/20/20划分（20,482/2,668/2,500帧），训练统计仅用真实训练帧。配置configs/pusht/pusht2d，下载/审计入口scripts/pusht/data/pusht2d；小型摘要与统计experiments/pusht/pusht2d/data_audit_v1，完整证据outputs/pusht/pusht2d/data_audit_v1/final_audit。详见[二维数据审计](docs/pusht/PUSHT_2D_DATA.md)。
+
+限制：源next.success全部False，每条末两帧next.done=True，不能据此统计成功率或按首次done裁剪；源reward语义未完整追溯，不能套用当前环境coverage/0.95规则。全部heldout仅做完整性检查，视觉/动作块诊断用train。原生读取器仍带上游全206条统计，下一步必须显式接入自有split和train-only统计后再模型诊断。未改变X5训练或源数据元信息，未commit/push/发布。
+
 ## 2026-12-04：独立二维环境配置与最小验收完成
 
 在pusht_2d分支按用户授权克隆pusht_sim为本机pusht_2d，原环境包清单前后相同且pip check通过。副本移除Isaac Sim/Isaac Lab/CuRobo，保留Python3.11.17、torch2.7.0/CUDA12.6、torchvision0.22.0与NumPy1.26.0；安装LeRobot0.3.3、gym-pusht0.1.6、Gymnasium0.29.1、Pymunk6.11.1、TorchCodec0.3.0/PyAV15.1.0等固定依赖。完整解析后检查保留与新增包全部基础约束。克隆带来的packaging/setuptools/wheel重复元数据已在副本归档修复，最终无重复分发、pip check通过。
