@@ -6,6 +6,7 @@ import shutil
 import time
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import traceback
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
-UPSTREAM = ROOT / "third_party/pusht/RoboDojo"
+UPSTREAM = Path(os.environ.get("PUSHT_ROBODOJO_ROOT", ROOT / "third_party/pusht/RoboDojo")).resolve()
 sys.path[:0] = [str(UPSTREAM), str(UPSTREAM / "XPolicyLab"), str(ROOT / "src")]
 from mlpj.pusht.coverage import CoverageTracker, target_coverage
 from mlpj.pusht.eval_outcome import classify_outcome
@@ -46,9 +47,16 @@ def main(args):
     args.output.mkdir(parents=True, exist_ok=False)
     check_gpu(args)
     isolate_cuda = getattr(args, "isolate_cuda", False)
+    cuda_index = args.device_id
+    render_index = args.device_id
     if isolate_cuda:
-        if args.device_id != 0:
-            raise ValueError("CUDA isolation currently requires physical GPU 0 to preserve Vulkan/CUDA index alignment")
+        summary = subprocess.check_output(["vulkaninfo", "--summary"], text=True)
+        pairs = re.findall(r"^GPU(\d+):(?:(?!^GPU\d+:).)*?^\s*deviceUUID\s*=\s*([0-9a-fA-F-]+)", summary, re.M | re.S)
+        matches = [int(index) for index, uuid in pairs if uuid.lower() == args.gpu_uuid.removeprefix("GPU-").lower()]
+        if len(matches) != 1:
+            raise RuntimeError("cannot uniquely match the requested GPU UUID in Vulkan")
+        render_index = matches[0]
+        cuda_index = 0
         os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu_uuid
     shutil.copy2(__file__, args.output / "client_source.py")
     coverage_cfg = yaml.safe_load((ROOT / "configs/pusht/eval_protocol_v1.yaml").read_text())
@@ -67,7 +75,11 @@ def main(args):
                 "layout_sha256": hashlib.sha256(layout_path.read_bytes()).hexdigest(),
                 "coverage_protocol_sha256": hashlib.sha256((args.output / "eval_protocol_v1.yaml").read_bytes()).hexdigest(),
                 "coverage_source_sha256": hashlib.sha256((ROOT / "src/mlpj/pusht/coverage.py").read_bytes()).hexdigest()}
-    binding_requested = evaluation or getattr(args, "checkpoint_dir", None) is not None or getattr(args, "server_protocol", None) is not None
+    replay = getattr(args, "demo_replay", None)
+    if replay is not None:
+        protocol.update(action_source="official_hdf5_replay", demo_sha256=replay.sha256, demo_file=replay.path.name, source_frames=replay.length)
+    protocol.update(cuda_device=cuda_index, vulkan_device=render_index)
+    binding_requested = (evaluation and replay is None) or getattr(args, "checkpoint_dir", None) is not None or getattr(args, "server_protocol", None) is not None
     if binding_requested:
         if getattr(args, "checkpoint_dir", None) is None or getattr(args, "server_protocol", None) is None:
             raise ValueError("checkpoint-dir and server-protocol must be supplied together")
@@ -90,8 +102,13 @@ def main(args):
     os.chdir(UPSTREAM)
     from isaaclab.app import AppLauncher
     from env.camera_manager.capture.render_sync import zero_delay_kit_args
-    launcher = AppLauncher({"headless": True, "enable_cameras": True,
-                            "device": f"cuda:{args.device_id}", "multi_gpu": False,
+    class MappedLauncher(AppLauncher):
+        def _resolve_device_settings(self, launcher_args):
+            super()._resolve_device_settings(launcher_args)
+            launcher_args["active_gpu"] = render_index
+
+    launcher = MappedLauncher({"headless": True, "enable_cameras": True,
+                            "device": f"cuda:{cuda_index}", "multi_gpu": False,
                             "kit_args": zero_delay_kit_args()})
     app = launcher.app
     env = None
@@ -117,11 +134,11 @@ def main(args):
 
         torch.backends.cudnn.allow_tf32 = False
         torch.backends.cuda.matmul.allow_tf32 = False
-        torch.cuda.set_device(args.device_id)
-        Device(args.device_id).set_current()
+        torch.cuda.set_device(cuda_index)
+        Device(cuda_index).set_current()
         cfgpath = Path(ENV_CONFIG_PATH)
         ev = load_yaml(str(cfgpath / "arx_x5.yml"))
-        ev.update(task_name="push_T", num_envs=1, device_id=args.device_id, seed=0,
+        ev.update(task_name="push_T", num_envs=1, device_id=cuda_index, seed=0,
                   policy_name="ACT", additional_info="act_eval_link_check", eval_batch=False,
                   physx_monitor_enabled=False)
         cfg = OmegaConf.create({
@@ -137,7 +154,13 @@ def main(args):
         cfg, _ = process_config(process_randomization(cfg), "push_T")
         cfg.camera.default_frequency = ev["observation"]["collect_freq"]
         (args.output / "effective-config.yaml").write_text(OmegaConf.to_yaml(cfg))
-        env = create_eval_env(cfg, app)
+        if replay is None:
+            env = create_eval_env(cfg, app)
+        else:
+            from unittest.mock import patch
+            with patch("src.eval_client.eval_env.WsModelClient", return_value=replay):
+                env = create_eval_env(cfg, app)
+            result["scope"] = "official demonstration open-loop replay"
         env.reset([layout_id])
         # 原生run_eval在reset后先注册奖励条件；直接驱动take_action也须保留这一步。
         env.run_reward()
