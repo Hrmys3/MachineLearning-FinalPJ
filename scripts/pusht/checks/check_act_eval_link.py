@@ -27,7 +27,11 @@ def check_gpu(args):
     (args.output / "gpu-before.txt").write_text(rows)
     selected = next((row.split(",") for row in rows.splitlines()
                      if int(row.split(",")[0]) == args.device_id), None)
-    if selected is None or selected[1].strip() != args.gpu_uuid or int(selected[2]) >= 10 or int(selected[3]) != 0:
+    memory_limit = getattr(args, "max_existing_gpu_mib", 9)
+    utilization_limit = getattr(args, "max_existing_gpu_utilization", 0)
+    if memory_limit < 0 or not 0 <= utilization_limit <= 100:
+        raise ValueError("invalid authorized GPU usage limits")
+    if selected is None or selected[1].strip() != args.gpu_uuid or int(selected[2]) > memory_limit or int(selected[3]) > utilization_limit:
         raise ValueError("selected GPU UUID mismatch or card not idle")
 
 
@@ -41,6 +45,11 @@ def main(args):
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
     check_gpu(args)
+    isolate_cuda = getattr(args, "isolate_cuda", False)
+    if isolate_cuda:
+        if args.device_id != 0:
+            raise ValueError("CUDA isolation currently requires physical GPU 0 to preserve Vulkan/CUDA index alignment")
+        os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu_uuid
     shutil.copy2(__file__, args.output / "client_source.py")
     coverage_cfg = yaml.safe_load((ROOT / "configs/pusht/eval_protocol_v1.yaml").read_text())
     asset_dir = UPSTREAM / "Assets/Object/RoboDojo"
@@ -51,7 +60,7 @@ def main(args):
             raise ValueError(f"coverage asset changed: {relative}")
     shutil.copy2(ROOT / "configs/pusht/eval_protocol_v1.yaml", args.output / "eval_protocol_v1.yaml")
     layout_path = UPSTREAM / f"Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_{layout_id}.json"
-    protocol = {"task": "push_T", "layout": layout_id, "physical_gpu": args.device_id,
+    protocol = {"max_existing_gpu_mib": getattr(args, "max_existing_gpu_mib", 9), "max_existing_gpu_utilization": getattr(args, "max_existing_gpu_utilization", 0), "cuda_isolated": isolate_cuda, "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"), "task": "push_T", "layout": layout_id, "physical_gpu": args.device_id,
                 "gpu_uuid": args.gpu_uuid, "port": args.port, "actions": args.steps,
                 "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "upstream_diff": subprocess.check_output(["git", "diff"], cwd=UPSTREAM, text=True),
@@ -391,7 +400,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--device-id", type=int, required=True)
+    parser.add_argument("--isolate-cuda", action="store_true", help="restrict CUDA to physical GPU 0; other indices not yet supported")
     parser.add_argument("--gpu-uuid", required=True)
+    parser.add_argument("--max-existing-gpu-mib", type=int, default=9)
+    parser.add_argument("--max-existing-gpu-utilization", type=int, default=0)
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--steps", type=int, default=1)
     parser.add_argument("--checkpoint-dir", type=Path)

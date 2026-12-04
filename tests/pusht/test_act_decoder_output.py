@@ -54,3 +54,20 @@ class DecoderOutputTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+def test_actual_sine_position_encoding_batch8():
+    from detr.models.position_encoding import PositionEmbeddingSine
+    torch.set_num_threads(2)
+    x = torch.randn(8, 16, 2, 2)
+    pos = PositionEmbeddingSine(8, normalize=True)(x)
+    assert tuple(pos.shape) == (1, 16, 2, 2)
+    transformer = Transformer(d_model=16, nhead=4, num_encoder_layers=1,
+                              num_decoder_layers=7, dim_feedforward=32,
+                              dropout=0, return_intermediate_dec=True)
+    result = transformer(x, None, torch.randn(50, 16), pos,
+                         torch.randn(8, 16), torch.randn(8, 16), torch.randn(2, 16))
+    assert tuple(result.shape) == (7, 8, 50, 16)
+    result[-1].square().mean().backward()
+    for layer in transformer.decoder.layers:
+        assert any(p.grad is not None and p.grad.abs().max() > 0 for p in layer.parameters())

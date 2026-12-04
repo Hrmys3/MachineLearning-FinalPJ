@@ -46,6 +46,8 @@ def bind_checkpoint(checkpoint_dir, output, choice, training_result):
 
 
 def main(args):
+    if args.max_existing_gpu_mib < 0 or not 0 <= args.max_existing_gpu_utilization <= 100:
+        raise ValueError('invalid authorized GPU usage limits')
     if not 1 <= args.max_actions <= (600 if args.evaluation else 51):
         raise ValueError('invalid max-actions')
     args.output = args.output.resolve()
@@ -77,7 +79,13 @@ def main(args):
         config = dict(frozen['model'])
         config.update(ckpt_dir=str(model_dir), device='cuda:0', temporal_agg=False,
                       env_cfg_type='arx_x5', action_type='joint', action_dim=14)
-        protocol = {'checkpoint_name': checkpoint_name, 'checkpoint_sha256': checkpoint_hash,
+        horizon = args.execution_horizon
+        if not 1 <= horizon <= config['chunk_size']:
+            raise ValueError('execution horizon outside prediction chunk')
+        representation = frozen.get('action_representation', 'absolute')
+        if representation not in ('absolute', 'residual'):
+            raise ValueError(representation)
+        protocol = {'max_existing_gpu_mib': args.max_existing_gpu_mib, 'max_existing_gpu_utilization': args.max_existing_gpu_utilization, 'execution_horizon': horizon, 'action_representation': representation, 'checkpoint_name': checkpoint_name, 'checkpoint_sha256': checkpoint_hash,
                     'stats_sha256': digest(args.checkpoint_dir / 'dataset_stats.pkl'),
                     'max_actions': args.max_actions, 'model': config, 'gpu_uuid': args.gpu_uuid, 'cudnn_allow_tf32': False,
                     'matmul_allow_tf32': False, 'python': sys.version, 'torch': str(torch.__version__),
@@ -96,13 +104,18 @@ def main(args):
             '--query-gpu=index,uuid,memory.used,utilization.gpu', '--format=csv,noheader,nounits'], text=True)
         (args.output / 'gpu-before.txt').write_text(before)
         index, uuid, used, util = [v.strip() for v in before.strip().split(',')]
-        if uuid != args.gpu_uuid or int(used) >= 10 or int(util) != 0:
+        if uuid != args.gpu_uuid or int(used) > args.max_existing_gpu_mib or int(util) > args.max_existing_gpu_utilization:
             raise RuntimeError(f'GPU not idle: {before}')
         result.update(gpu_uuid=uuid, physical_index=int(index))
         torch.cuda.set_device(0)
         torch.manual_seed(0)
         torch.cuda.reset_peak_memory_stats()
         model = Model(config)
+        model.model.query_frequency = horizon
+        anchor = np.zeros(14, dtype=np.float32)
+        original_post_process = model.model.post_process
+        if representation == "residual":
+            model.model.post_process = lambda value: original_post_process(value) + anchor
 
         def save_event(filename, row):
             with (args.output / filename).open('a') as file:
@@ -110,6 +123,7 @@ def main(args):
 
         def on_forward(module, inputs):
             qpos, image = inputs[:2]
+            anchor[:] = np.asarray(model.model.obs_cache["qpos"], dtype=np.float32)
             row = {'request_index': result['action_requests'] + 1,
                    'model_t': model.model.t,
                    'observation_sequence': result['observation_updates'],
@@ -144,7 +158,7 @@ def main(args):
                     'sequence': sequence, 'cameras': cameras, 'state': result['received_state']})
                 if sequence == 1:
                     np.savez_compressed(args.output / 'received_observation.npz', **arrays)
-                elif (sequence - 1) % config['chunk_size'] == 0:
+                elif (sequence - 1) % horizon == 0:
                     np.savez_compressed(args.output / f'received_observation_{sequence:04d}.npz', **arrays)
                 model.update_obs(obs)
 
@@ -158,9 +172,11 @@ def main(args):
                 torch.cuda.synchronize()
                 assert len(actions) == 1
                 result['actions'] = [{key: np.asarray(value).tolist() for key, value in action.items()} for action in actions]
-                slot = t_before % config['chunk_size']
+                slot = t_before % horizon
                 expected = model.model.all_actions[0, slot].detach().cpu().numpy()
                 expected = expected * model.model.stats['action_std'] + model.model.stats['action_mean']
+                if representation == "residual":
+                    expected = expected + anchor
                 packed = np.concatenate([np.asarray(actions[0][key]) for key in (
                     'left_arm_joint_state', 'left_ee_joint_state', 'right_arm_joint_state', 'right_ee_joint_state')])
                 assert np.array_equal(expected, packed), 'returned action does not match cached slot'
@@ -196,7 +212,7 @@ def main(args):
         result['ok'] = (result['resets'] == 1 and result['observation_updates'] == result['action_requests']
                         and (0 < result['action_requests'] <= args.max_actions if args.evaluation
                              else result['action_requests'] == args.max_actions)
-                        and [e['request_index'] for e in result['forward_events']] == list(range(1, result['action_requests'] + 1, config['chunk_size'])))
+                        and [e['request_index'] for e in result['forward_events']] == list(range(1, result['action_requests'] + 1, horizon)))
         result['peak_allocated_mib'] = torch.cuda.max_memory_allocated() / 1024**2
     except BaseException as exc:
         result['error'] = repr(exc)
@@ -215,6 +231,9 @@ if __name__ == '__main__':
                         help='select training checkpoint; last preserves diagnostic runs')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--gpu-uuid', required=True)
+    parser.add_argument("--max-existing-gpu-mib", type=int, default=9)
+    parser.add_argument("--max-existing-gpu-utilization", type=int, default=0)
     parser.add_argument('--max-actions', type=int, default=1)
+    parser.add_argument('--execution-horizon', type=int, default=50)
     parser.add_argument('--evaluation', action='store_true', help='allow up to 600 actions and native early termination')
     raise SystemExit(main(parser.parse_args()))
