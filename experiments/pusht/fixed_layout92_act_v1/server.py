@@ -106,6 +106,24 @@ def main(args):
                     'matmul_allow_tf32': False, 'python': sys.version, 'torch': str(torch.__version__),
                     'torchvision': str(torchvision.__version__), 'websockets': websockets.__version__,
                     'xpolicylab_head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=UPSTREAM, text=True).strip()}
+        residual_model = None
+        if args.fuse_residual_dir:
+            if representation != 'absolute' or horizon != 1:
+                raise ValueError('fixed92 fusion requires an absolute primary and one action per forward')
+            residual_dir = args.fuse_residual_dir.resolve()
+            scan = json.loads((ROOT/'outputs/pusht/checks/fixed92_fusion_offline_v1/report.json').read_text())
+            residual_params = yaml.safe_load((residual_dir/'parameters.yaml').read_text())
+            if (residual_params['action_representation'] != 'residual' or
+                residual_params['data_sha256'] != frozen['data_sha256'] or
+                residual_params['model']['camera_names'] != config['camera_names'] or
+                residual_params['model']['chunk_size'] != config['chunk_size']):
+                raise ValueError('incompatible residual policy')
+            artifacts = {'absolute': {'checkpoint': checkpoint_hash, 'stats': protocol['stats_sha256']},
+                         'residual': {'checkpoint': digest(residual_dir/'policy_last.ckpt'),
+                                      'stats': digest(residual_dir/'dataset_stats.pkl')}}
+            if artifacts != scan['models']:
+                raise ValueError('fusion policies differ from offline scan')
+            protocol['fusion'] = dict(absolute_weight=args.absolute_weight, artifacts=artifacts, residual_dir=str(residual_dir))
         protocol['checkpoint_verification'] = 'fixed92 offline strict reload and inference'
         (args.output / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
         shutil.copy2(__file__, args.output / 'server_source.py')
@@ -127,6 +145,11 @@ def main(args):
         torch.cuda.reset_peak_memory_stats()
         model = Model(config)
         model.model.query_frequency = horizon
+        if args.fuse_residual_dir:
+            residual_cfg = dict(config, ckpt_dir=str(residual_dir))
+            residual_cfg.update({k: v for k,v in residual_params['model'].items() if k != 'ckpt_dir'})
+            residual_model = Model(residual_cfg)
+            residual_model.model.query_frequency = 1
         anchor = np.zeros(14, dtype=np.float32)
         original_post_process = model.model.post_process
         if representation == "residual":
@@ -155,6 +178,8 @@ def main(args):
             def reset(self):
                 result['resets'] += 1
                 model.reset()
+                if residual_model is not None:
+                    residual_model.reset()
 
             def update_obs(self, obs):
                 cameras = {}
@@ -176,6 +201,8 @@ def main(args):
                 elif (sequence - 1) % horizon == 0:
                     np.savez_compressed(args.output / f'received_observation_{sequence:04d}.npz', **arrays)
                 model.update_obs(obs)
+                if residual_model is not None:
+                    residual_model.model.update_obs(model.model.obs_cache)
 
             def get_action(self):
                 if result['action_requests'] >= args.max_actions:
@@ -198,12 +225,25 @@ def main(args):
                 fresh = len(result['forward_events']) - forwards_before
                 assert fresh == int(slot == 0), 'unexpected actual model forward count'
                 result['action_requests'] += 1
+                components = {}
+                if residual_model is not None:
+                    residual_target = np.asarray(residual_model.model.get_action()).reshape(14) + anchor
+                    alpha = protocol['fusion']['absolute_weight']
+                    combined = alpha * packed + (1 - alpha) * residual_target
+                    if not np.isfinite(combined).all():
+                        raise ValueError('non-finite fusion action')
+                    components = dict(absolute=packed.tolist(), residual_absolute=residual_target.tolist())
+                    keys = ('left_arm_joint_state','left_ee_joint_state','right_arm_joint_state','right_ee_joint_state')
+                    actions = [dict(zip(keys, np.split(combined, [6,7,13])))]
+                    result['actions'] = [{k: v.tolist() for k,v in actions[0].items()}]
                 result['inference_seconds'] = time.perf_counter() - start
                 row = {'request_index': result['action_requests'], 'model_t_before': t_before,
                        'cached_slot': slot, 'actual_forwards_this_request': fresh,
                        'observation_sequence': result['observation_updates'],
                        'actions': result['actions'], 'cache_action_max_abs_error': float(np.max(np.abs(expected-packed))),
                        'seconds': result['inference_seconds']}
+                if components:
+                    row['components'] = components
                 save_event('action_events.jsonl', row)
                 (args.output / 'prediction.json').write_text(json.dumps(result['actions'], indent=2) + '\n')
                 print('ACTION_SERVED', result['action_requests'], 'slot', slot, 'forwards', fresh, flush=True)
@@ -241,6 +281,8 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--fuse-residual-dir', type=Path, help='blend the absolute and residual policies')
+    parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
     parser.add_argument('--offline-report', type=Path, default=ROOT/'outputs/pusht/fixed92_recipe/offline.json')
     parser.add_argument('--checkpoint-dir', type=Path, required=True)
     parser.add_argument('--checkpoint', choices=('best', 'last'), default='last',

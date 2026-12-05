@@ -6,6 +6,7 @@ root=Path.cwd()
 parser=ArgumentParser()
 parser.add_argument('run',type=Path)
 parser.add_argument('gpu_uuid')
+parser.add_argument('--execution-horizon', type=int, default=5)
 parser.add_argument('--checkpoint-dir',type=Path,default=root/'outputs/pusht/train/fixed92_fit_v1')
 args=parser.parse_args()
 run=args.run.resolve()
@@ -18,7 +19,7 @@ assert hashlib.sha256(layout.read_bytes()).hexdigest()==manifest['layout_sha256'
 os.environ['PUSHT_ROBODOJO_ROOT']=str(up)
 server=run/'server'
 protocol=json.loads((server/'protocol.json').read_text())
-assert protocol['gpu_uuid']!=uuid and protocol['execution_horizon']==5
+assert protocol['gpu_uuid']!=uuid and protocol['execution_horizon']==args.execution_horizon
 port=urlsplit(json.loads((server/'port.json').read_text())['url']).port
 index=int(subprocess.check_output(['nvidia-smi','-i',uuid,'--query-gpu=index','--format=csv,noheader'],text=True))
 main=runpy.run_path(str(expert/'replay_client.py'))['main']
