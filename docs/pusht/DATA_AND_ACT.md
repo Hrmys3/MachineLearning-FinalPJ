@@ -23,7 +23,7 @@ PY
 
 ## 固定划分训练入口
 
-`scripts/pusht/train/train_act.py`读取`configs/pusht/splits_v1.json`，支持train20和train50，分别以对应训练集全部真实帧计算14维状态/动作统计量；valid20只用于固定帧验证和按有效动作元素平均L1选模，heldout20不进入此流程。训练每次先均匀选训练episode，再选其中随机帧；动作标签保持同索引，预测块50，三路相机顺序为头部、右腕、左腕。验证固定为valid20每条示范的首、中、末帧；验证随机状态与训练隔离。每次运行保存源文件快照、数据/划分SHA256、配置、统计量、逐次指标和best/last checkpoint，已有输出目录拒绝覆盖。
+`scripts/pusht/train/train_act.py`读取`configs/pusht/splits_v1.json`，支持train20和train50，分别以对应训练集全部真实帧计算14维状态/动作统计量；valid20只用于固定帧验证和按有效动作元素平均L1选模，heldout20不进入此流程。默认均匀选训练 episode 和起点；启用早期帧采样时按该轮参数执行；动作标签保持同索引，预测块50，三路相机顺序为头部、右腕、左腕。验证固定为valid20每条示范的首、中、末帧；验证随机状态与训练隔离。每次运行保存源文件快照、数据/划分SHA256、配置、统计量、逐次指标和best/last checkpoint，已有输出目录拒绝覆盖。
 
 每次valid20验证写入`metrics.jsonl`后，入口更新`training_curves.png`；四个面板显示训练与验证L1、KL、总损失，以及训练梯度范数，红色虚线标记按valid20 L1选出的最佳checkpoint更新数。训练完成后再保存一次最终图。绘图从日志读取，先写临时PNG再替换已有图；不修改指标或checkpoint。对于绘图功能加入前已结束的运行，可在仓库根目录用CPU补图：
 
@@ -44,7 +44,20 @@ python scripts/pusht/train/train_act.py --budget train20 --updates 1 --val-every
 
 训练入口默认每100次更新向终端输出最近窗口的L1、KL、总损失和裁剪前梯度范数均值；可用`--log-every`只调整输出频率，不改变训练或`metrics.jsonl`逐次记录。每次valid20验证后输出当前L1/KL/总损失、历史最低valid20 L1对应的best更新数、是否保存新best、已用时间与粗略剩余时间；启动时输出数据预算、帧数、GPU UUID和输出路径。剩余时间是根据当前平均耗时估计，包含验证开销，早期可能不稳定。完整数据以`metrics.jsonl`和运行目录下的`parameters.yaml`为准；已有train20_v1使用其启动时的源码快照，不回填终端输出。
 
-## 已完成检查及证据范围
+## 已训练的模型与权重来源
+
+项目使用 RoboDojo 配套 XPolicyLab 的 ACT 实现，训练入口负责数据切片、统计量和选模。下表取对应 `outputs/pusht/train/<运行名>/result.json` 的 `best_valid_l1`，为验证起点上归一化的动作误差。
+
+| 训练运行 | 更新数 | 最低 valid20 L1 |
+| --- | ---: | ---: |
+| train20_v1 / train50_v1（历史首层） | 各 10,000 | 0.51186 / 0.48699 |
+| train20_decoder_final_v1 / train50_decoder_final_v1（末层） | 各 10,000 | 0.45545 / 0.47021 |
+| train50_absolute_early_b8_v1 | 10,000 | 0.24389 |
+| train50_high_budget_v1 | 100,000 | 0.23470 |
+
+旧模型需匹配训练时的 Decoder 输出层。抽样、批量或训练预算不同的行不能用于单独归因。开发布局成功须读取物理回合结果。fixed92 使用独立采集的成功专家轨迹训练，权重、统计量与复现条件见[单示范实验说明](../../experiments/pusht/fixed_layout92_act_v1/README.md)。
+
+## 早期两条示范的检查范围
 
 以下为2026-11-07用户按指导执行并反馈的结果；文档更新时只复核源码和必要的CPU检查，不把终端反馈写成新的GPU实验。
 
@@ -63,7 +76,7 @@ python scripts/pusht/train/train_act.py --budget train20 --updates 1 --val-every
 
 唯一配置为[configs/pusht/splits_v1.json](../../configs/pusht/splits_v1.json)。固定种子20261107，0、1号用于接口调试，显式放入训练池；其余2—99号打乱后取58条补足训练池，随后20条验证、20条保留测试。`train20 == train50[:20]`、`train50 == train60[:50]`；train60、valid20、heldout20互斥并覆盖0—99。已检查过的0、1号不得改称独立测试数据。
 
-当前只下载0、1号，尚不能计算正式train20或train50统计量。未来训练入口应读取显式清单，按实际预算计算统计量；不能把全部训练池、验证或测试帧混入较小预算。保留集在冻结模型与协议后使用，正式划分不可随模型成败调整。
+2026-11-29 验收的 train50、valid20、heldout20 合计 90 条，25,093,548,020 字节，长度 155–772 帧。90 条数值检查通过；按首、中、末帧抽查三路相机，810 张图像全部可解码且有像素变化。train20 与 train50 分别使用 7,123、16,696 个真实帧计算各自统计量。详见[数据验收清单](../../experiments/pusht/data_train_ready_20261129/summary.json)。保留集在冻结模型与协议后使用，正式划分不可随模型成败调整。
 
 ## 上游 ACT 审计
 
@@ -77,11 +90,11 @@ python scripts/pusht/train/train_act.py --budget train20 --updates 1 --val-every
 
 - 14维顺序：左臂6、左夹爪1、右臂6、右夹爪1；夹爪使用文件内归一化值。与Lift的9维末端状态和7维增量动作无关。
 - 图像顺序：`cam_head`、`cam_right_wrist`、`cam_left_wrist`；使用固定XPolicyLab官方解码，不额外换色。每次只解码一个时间点三路图像，返回float32 RGB、[0,1]、(3,3,480,640)。ACTPolicy内部仍会进行ImageNet标准化。
-- 输入图像/state[t]与action[t:]配对，不再额外移位。动作块长度由horizon指定，检查使用50；没有确定正式每次执行长度或完整评测协议。
+- 输入图像/state[t]与action[t:]配对，不再额外移位。动作块长度由horizon指定，检查使用50；部署重预测间隔另由服务端 execution_horizon 控制，具体运行值见该轮 protocol.json。
 - `compute_norm_stats(episodes, train_ids)`仅拼接指定编号的真实帧，以float64计算，样本标准差ddof=1，下限1e-2，输出float32的qpos/action mean/std。各真实帧等权，不做末帧重复填充。
 - `slice_action_chunk`返回float32动作和布尔is_pad；True为填充。组合样本归一化后将填充动作置零，必须在损失中使用掩码。
-- `PushTACTDataset`按传入episode列表定义长度；训练采样每次在所选episode中随机取时间点。`get_at(id,t)`用于确定性检查；`FixedPushTACTDataset`按显式(episode_id,timestep)列表取样。短训练诊断固定验证帧，并在fork_rng内重设随机种子、验证后恢复随机状态。正式验证协议仍需单独冻结。
-- 当前函数要求调用方传入统计量和编号，尚未自动加载/校验固定划分或核对所有HDF5校验值；正式入口必须承担这些检查。
+- `PushTACTDataset`按传入episode列表定义长度；训练采样每次在所选episode中随机取时间点。`get_at(id,t)`用于确定性检查；`FixedPushTACTDataset`按显式(episode_id,timestep)列表取样。短训练诊断固定验证帧，并在fork_rng内重设随机种子、验证后恢复随机状态。固定划分训练默认验证 valid20 的 60 个起点，具体位置写入 parameters.yaml。
+- 当前函数要求调用方传入统计量和编号，尚未自动加载/校验固定划分或核对所有HDF5校验值；正式入口读取固定清单并记录输入哈希；官方文件完整性另依数据验收清单核对。
 
 用户已完成合成数据上的动作索引/掩码和训练范围统计检查；真实两条轨迹读取、图像、组合样本、反归一化和CPU Dataset/DataLoader检查通过。t=12动作块有50项有效；第0条t=358有1项有效、49项padding。batch=2输出为images(2,3,3,480,640)、qpos(2,14)、actions(2,50,14)、is_pad(2,50)，前三者float32，掩码bool，均在CPU。
 
@@ -100,9 +113,9 @@ print([(tuple(x.shape), str(x.dtype), str(x.device)) for x in sample])
 PY
 ```
 
-## 接手顺序与任务隔离
+## 早期训练接口验收（2026-11）
 
-用户要求常规推进采用“教用户操作—用户反馈—再给下一步”，未经明确授权不代为执行数据处理、训练或仿真；本次文档更新与Git提交已获明确授权。每次使用GPU前重新检查实时UUID、显存和利用率，历史快照不可复用。
+本节数值来自单批次与短训练诊断。每次使用GPU前重新检查实时UUID、显存和利用率，历史快照不可复用。
 
 用户已执行`scripts/pusht/checks/check_act_batch.py`，证据`outputs/pusht/checks/act_batch_ukd37nn7/`为ok:true：单样本、三路原尺寸图像、50步动作块，完成一次优化器更新和(1,50,14)推理；参数变化约1e-5，PyTorch峰值1513.5MiB。使用0/1两条诊断统计量，没有保存checkpoint；记录中的config.batch_size=2是未使用的解析器默认值，实际batch size为1。此样本没有padding，因此不受下面损失修正影响。
 
@@ -110,7 +123,7 @@ PY
 
 `scripts/pusht/train/train_act_smoke.py`现已创建，默认20次更新、batch size 1、有效元素平均L1、KL权重10、梯度裁剪1、无AMP。仅episode 0参与训练/统计量，episode 1是诊断验证，仍属于正式训练池。验证使用固定帧与fork_rng种子1000；保存parameters.yaml、源码、逐次指标、best/last模型及统计量，并计划检查最后模型重载的推理一致性。best允许在第0次更新被选中；该目录没有用于断点续训的优化器状态。2026-11-19已完成20次更新的GPU诊断和last模型/统计量重载：退出码0、ok:true，推理输出(1,50,14)重载最大差0。证据`outputs/pusht/act_smoke_20261119_v1/`，小型记录见[实验摘要](../../experiments/pusht/act_smoke_20261119/summary.json)。诊断验证总损失100.66808→66.99278，但L1 9.41976→9.46229略升，主要是KL下降；不能据此声称动作预测泛化改善。运行命令见根README。
 
-真实模型部署的离线对照已在显式FP32下通过三帧检查；默认设置的内存布局相关差异和一次夹爪越界被单独保留，详情见[部署对照](ACT_DEPLOYMENT_CHECK.md)。真实模型服务与EvalEnv的单动作联动已通过，并完成固定布局0的51动作跨块短回合，实际网络前向2次、物理步510次，T未移动且无任务成功，详见[联通与短回合说明](ACT_EVAL_LINK.md)。下一步核对示范与仿真契约、初态恢复，并准备正式预算数据及验证协议。每次GPU运行前仍需检查实时空闲。尚无正式Push-T训练权重、成功率或保留集结果。
+真实模型部署的离线对照已在显式FP32下通过三帧检查；默认设置的内存布局相关差异和一次夹爪越界被单独保留，详情见[部署对照](ACT_DEPLOYMENT_CHECK.md)。真实模型服务与EvalEnv的单动作联动已通过，并完成固定布局0的51动作跨块短回合，实际网络前向2次、物理步510次，T未移动且无任务成功，详见[联通与短回合说明](ACT_EVAL_LINK.md)。后续固定划分训练与单布局闭环见[评测协议](EVAL_PROTOCOL.md)。
 
 Push-T不导入Lift代码；独立维护机器人、25Hz控制、相机、14维动作、环境依赖与实验资源。mlpj包壳、common、根文档和Git历史仍共享。`pusht`分支隔离开发历史，不能隔离本机Python环境、资源文件或GPU，细则见[结构说明](../REPOSITORY_LAYOUT.md)。
 

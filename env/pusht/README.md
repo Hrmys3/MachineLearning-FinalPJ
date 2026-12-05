@@ -23,6 +23,6 @@ Isaac Lab来源必须固定到RoboDojo配套fork提交afca7b09d60d8beb9c1cb28b43
 
 数据接口使用h5py3.16.0、huggingface_hub0.36.2、NumPy1.26.0、OpenCV和Pillow；官方图像解码要求XPolicyLab源码可导入。仿真/训练环境已完成真实ACT单批次、短训练和模型重载的GPU检查；实际范围见[数据说明](../../docs/pusht/DATA_AND_ACT.md)。两条示范的PyTorch Dataset仅在CPU验收，不能据此声称ACT训练或推理支持CPU。
 
-独立服务端已验证组合为Python3.10.22、torch2.4.1+cu121、torchvision0.19.1+cu121、NumPy1.26.4与websockets16.1.1，支持当前诊断checkpoint加载和单请求GPU推理。模型服务须显式禁用cudnn/matmul TF32，独立设备隔离与运行条件见[单动作说明](../../docs/pusht/ACT_EVAL_LINK.md)；仿真端websockets12.0可作为客户端，但缺少服务端依赖的websockets.asyncio。不要为运行服务端无目的升级Isaac依赖。
+独立服务端已验证组合为Python3.10.22、torch2.4.1+cu121、torchvision0.19.1+cu121、NumPy1.26.4与websockets16.1.1，早期用于诊断权重加载和单请求 GPU 推理。fixed92 的服务端运行清单另记录 Python 3.10.21、相同 torch/torchvision 组合与逐步重预测，仿真客户端仍使用 Isaac 环境。模型服务须显式禁用cudnn/matmul TF32，独立设备隔离与运行条件见[单动作说明](../../docs/pusht/ACT_EVAL_LINK.md)；仿真端websockets12.0可作为客户端，但缺少服务端依赖的websockets.asyncio。不要为运行服务端无目的升级Isaac依赖。
 
 补丁robodojo-planner-device.patch用于对齐渲染、CUDA规划与相机输出缓冲区设备，同时保持原有CPU物理配置。新增客户端版本记录在constraints-client.txt。整合验证的范围与设备要求见[设备与客户端说明](../../docs/pusht/DEVICE_AND_CLIENT.md)；每次GPU运行前均须重新检查实时空闲，不能使用历史编号快照代替。

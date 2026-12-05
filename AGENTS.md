@@ -30,7 +30,7 @@
 - `data/lift/`、`data/pusht/`：数据与缓存；`outputs/lift/`、`outputs/pusht/`：运行产物。当前用户已授权本次按任务迁移，今后不要因整理代码擅自移动或删除。
 - `docs/` 保留公共结构说明，任务文档分别归 `docs/lift/`、`docs/pusht/`；`env/`、`archive/`同样按任务划分。
 
-先按README注册源码包，再运行入口。旧路径不保留兼容入口；批量Lift运行器调用 `scripts/lift/eval/eval_act_one.py`。Push-T已有独立环境检查入口和ACT数据组件，尚无正式训练或完整评测入口。不要把上游ACT的双臂任务、安装步骤或示例指标写成本项目结果。
+先按README注册源码包，再运行入口。旧路径不保留兼容入口；批量Lift运行器调用 `scripts/lift/eval/eval_act_one.py`。Push-T 固定划分训练和开发评测分别使用 scripts/pusht/train/ 和 scripts/pusht/eval/。fixed92 单示范实验使用 experiments/pusht/fixed_layout92_act_v1/ 下的独立入口和配套权重。不要把上游ACT的双臂任务、安装步骤或示例指标写成本项目结果。
 
 ## 环境与依赖
 
@@ -42,7 +42,7 @@
 
 ## 数据与模型约定
 
-- 当前 ACT 主线使用 RoboMimic PH 开源 Lift 示范，不是历史自采数据。任务为 Panda Lift。Push-T使用RoboDojo双X5、25Hz、14维joint状态/动作与三路RGB；正式训练和ACT闭环尚未验收。
+- 当前 ACT 主线使用 RoboMimic PH 开源 Lift 示范，不是历史自采数据。任务为 Panda Lift。Push-T使用RoboDojo双X5、25Hz、14维joint状态/动作与三路RGB；正式权重、固定布局单示范权重及专家轨迹的结果须按各自训练数据、布局和评测协议报告。
 - PH 状态9维：末端位置3、xyzw四元数4、夹爪位置2；动作7维：world系位置增量3、轴角旋转增量3、夹爪1。历史自采的9维是关节7+夹爪2，不能混用。
 - 双相机顺序、RGB通道、上下翻转、缩放和归一化必须与训练一致。不要仅凭维度相同推定兼容。
 - 固定随机开发集以 random_set.path 指向的状态文件及同名清单为准；核对SHA256、数量、种子。它不是源示范的valid/heldout，随机编号与示范episode编号不能混用。修改数量或种子须使用新路径建立新版本，不按策略成败筛选初态。

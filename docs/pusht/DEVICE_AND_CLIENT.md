@@ -73,7 +73,7 @@ python scripts/pusht/checks/check_policy_transport.py \
 
 检查启动本机127.0.0.1临时端口的真实PolicyServer，用确定性假策略执行握手、reset、三路RGB uint8观测传输、get_action，并按官方pack_robot_state/unpack_robot_state核对左臂6＋夹爪1＋右臂6＋夹爪1。内部为本机地址设置NO_PROXY/no_proxy直连，避免系统HTTP代理截获回环WebSocket。输出目录必须不存在。
 
-最终`outputs/pusht/checks/ws_transport_v2/result.json`为ok:true、三路图像逐像素一致、14维打包与拆包一致、退出码0。初次直接连接受当前机器HTTP代理影响，设置回环直连后通过；这是网络环境现象，不是仿真/模型结果。小型记录见`experiments/pusht/ws_transport_20261107/summary.json`。该独立回环检查未包含EvalEnv；后续真实EvalEnv与假策略单步见末节，真实ACT权重与完整闭环尚未运行。
+最终`outputs/pusht/checks/ws_transport_v2/result.json`为ok:true、三路图像逐像素一致、14维打包与拆包一致、退出码0。初次直接连接受当前机器HTTP代理影响，设置回环直连后通过；这是网络环境现象，不是仿真/模型结果。小型记录见`experiments/pusht/ws_transport_20261107/summary.json`。该独立回环检查未包含EvalEnv；后续真实EvalEnv与假策略单步见末节，真实 ACT 服务与后续完整回合见[联通检查](ACT_EVAL_LINK.md)和[评测协议](EVAL_PROTOCOL.md)。
 
 ## 上层joint动作映射检查（2026-11-07）
 

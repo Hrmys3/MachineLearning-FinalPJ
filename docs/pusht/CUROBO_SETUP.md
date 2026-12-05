@@ -44,4 +44,4 @@ RoboDojo env/planner_manager/curobo_planner.py通过DeviceCfg()创建规划器�
 
 ## 后续验证更新
 
-本说明前面的“未测试GPU内核/未修改规划器”属于初查阶段。随后已完成显式设备补丁、两关节GPU FK/解析梯度对照，以及Isaac相机、RoboDojo类导入与CuRobo cuda:3同进程检查。设备补丁保留CPU物理配置，不直接将CPU传入CUDA规划器。详见[设备与客户端记录](DEVICE_AND_CLIENT.md)。后续X5真实URDF完整规划器初始化、原配置warmup与一次自身目标规划通过；证据与限制见[资产与规划检查](ASSETS_AND_PLANNER.md)。随后已完成固定官方布局0加载、一次重置及三路相机出图；布局稳定性、重复重置、动作接口与策略闭环仍需单独验收。
+本说明前面的“未测试GPU内核/未修改规划器”属于初查阶段。随后已完成显式设备补丁、两关节GPU FK/解析梯度对照，以及Isaac相机、RoboDojo类导入与CuRobo cuda:3同进程检查。设备补丁保留CPU物理配置，不直接将CPU传入CUDA规划器。详见[设备与客户端记录](DEVICE_AND_CLIENT.md)。后续X5真实URDF完整规划器初始化、原配置warmup与一次自身目标规划通过；证据与限制见[资产与规划检查](ASSETS_AND_PLANNER.md)。随后已完成固定官方布局0加载、一次重置及三路相机出图；随后完成的重复重置与动作检查见[任务接口](TASK_INTERFACE_CHECK.md)，策略闭环使用[独立评测入口](EVAL_PROTOCOL.md)。

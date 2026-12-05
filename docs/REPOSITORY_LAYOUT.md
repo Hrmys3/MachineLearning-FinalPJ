@@ -8,13 +8,13 @@
 | `src/mlpj/lift/` | Lift配置、数据、训练、评测、专家与检查实现 |
 | `src/mlpj/pusht/` | Push-T资产准备、场景检查和ACT数据组件 |
 | `scripts/lift/` | Lift入口，内部按checks/data/train/eval/experts/tools分类 |
-| `scripts/pusht/` | Push-T环境、场景及策略通信检查入口 |
+| `scripts/pusht/` | Push-T 数据检查、固定划分训练、单布局与开发组评测入口 |
 | `scripts/common/tools/` | 共享硬件监控入口 |
 | `tests/{common,lift,pusht}/` | 自动化测试；相机和真实模型检查仍在scripts |
 | `configs/lift/default.yaml` | Lift统一配置；Push-T配置归configs/pusht |
 | `data/{lift,pusht}/` | 下载数据、缓存和实际初态；大资源默认忽略 |
 | `outputs/{lift,pusht}/` | 模型、冻结参数、日志、CSV和动画；默认忽略 |
-| `experiments/{lift,pusht}/` | 固定划分说明、小型清单、指标及分析，纳入Git |
+| `experiments/{lift,pusht}/` | 实验方案、小型清单、指标与分析；Push-T 还在此保留 fixed92 专家及单示范 ACT 专用入口 |
 | `third_party/lift/act_lift/` | 已跟踪的ACT适配副本，包含原许可证 |
 | `third_party/lift/act/` | 可选上游副本，默认忽略 |
 | `third_party/pusht/` | 固定RoboDojo子模块及其XPolicyLab、IsaacLab、CuRobo依赖 |

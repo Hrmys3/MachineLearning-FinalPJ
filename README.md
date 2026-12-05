@@ -105,7 +105,7 @@ PY
 
 仿真端现按冻结协议逐动作记录T与目标垫位姿、平面覆盖率和原生终止状态；该入口仍是布局0的短回合诊断。
 
-单个开发布局的完整600动作预算入口为`scripts/pusht/eval/eval_act_one.py`。它复用已核验的EvalEnv动作执行链路，要求策略服务增加`--evaluation --max-actions 600`，并校验服务协议中的权重文件名、模型/统计量SHA256；正式模型使用两端一致的`--checkpoint best`。运行方式见[Push-T评测协议](docs/pusht/EVAL_PROTOCOL.md)。布局0已用诊断权重验收完整运行与原生超时记录；正式训练权重的闭环尚未执行，多布局汇总亦未完成。
+单个开发布局的完整600动作预算入口为`scripts/pusht/eval/eval_act_one.py`。它复用已核验的EvalEnv动作执行链路，要求策略服务增加`--evaluation --max-actions 600`，并校验服务协议中的权重文件名、模型/统计量SHA256；正式模型使用两端一致的`--checkpoint best`。运行方式见[Push-T评测协议](docs/pusht/EVAL_PROTOCOL.md)。批量开发评测使用 `scripts/pusht/eval/eval_act_development.py`。在服务端显式指定 `--execution-horizon`，并按运行清单核对实际前向次数。
 
 训练产物可用 `scripts/pusht/checks/check_act_deployment.py` 做项目推理与真实XPolicyLab适配器的离线数值对照；它显式禁用TF32并关闭时间集成，环境精度和误差边界见 [部署对照说明](docs/pusht/ACT_DEPLOYMENT_CHECK.md)。
 
@@ -122,7 +122,9 @@ python scripts/pusht/train/train_act_smoke.py \
 
 固定划分训练入口为`scripts/pusht/train/train_act.py`，支持train20或train50，valid20用于模型选择，heldout20不进入训练或选模。先用`--prepare-only`在CPU核对输入和统计量；正式训练须显式指定更新次数、验证间隔、输出目录和空闲GPU UUID。上游 ACT 的原入口包含额外动作移位、全数据统计及连续编号假设，不能直接作为本项目的固定划分训练入口。下载、数据契约及运行说明见 [Push-T 数据与 ACT 适配](docs/pusht/DATA_AND_ACT.md)；闭环评测布局、目标覆盖率和成功判定见 [Push-T 评测协议](docs/pusht/EVAL_PROTOCOL.md)。下文的数据准备、ACT源码、训练和评测命令均属于 Lift。
 
-后续Push-T训练在每次valid20验证后更新`training_curves.png`，并在结束时保存最终图；已结束运行可用`scripts/pusht/train/plot_act_metrics.py --run-dir <RUN_DIR>`从`metrics.jsonl`补图。
+固定布局 92 的单示范训练、权重来源、双端闭环和推头限速选项见 [fixed92 实验说明](experiments/pusht/fixed_layout92_act_v1/README.md)。
+
+Push-T训练在每次valid20验证后更新`training_curves.png`，并在结束时保存最终图；已结束运行可用`scripts/pusht/train/plot_act_metrics.py --run-dir <RUN_DIR>`从`metrics.jsonl`补图。
 训练终端默认每100次更新报告窗口平均损失和梯度范数，每次valid20验证报告当前与最佳指标；完整逐次指标仍保存在`metrics.jsonl`。
 固定单batch的首层/末层Decoder对照使用`scripts/pusht/train/overfit_act_batch.py`；输入准备、运行命令和诊断边界见[Push-T数据与ACT说明](docs/pusht/DATA_AND_ACT.md)。
 
