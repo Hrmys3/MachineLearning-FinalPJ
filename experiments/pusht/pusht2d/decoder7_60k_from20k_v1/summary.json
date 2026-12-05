@@ -1,0 +1,111 @@
+{
+  "source_commit": "7354fe4464da64d61790d4675d30ed09ce99775e",
+  "run_dir": "outputs/pusht/pusht2d/train/decoder7_60k_from20k_v1",
+  "continuation": {
+    "parent_checkpoint": "outputs/pusht/pusht2d/train/decoder7_20k_v1/last.pt",
+    "sha256": "e274626b02f8779811f4894c18753ec1bdbeedb1104832c3dc56c15c541c4ce4",
+    "start_update": 20000,
+    "parent_config": {
+      "scope": "decoder7_single_variable_20k",
+      "dataset": "configs/pusht/pusht2d/dataset_v1.json",
+      "split": "configs/pusht/pusht2d/splits_v1.json",
+      "stats": "experiments/pusht/pusht2d/data_audit_v1/train_stats.json",
+      "data_manifest": "data/pusht/pusht2d/pusht_v21_manifest.json",
+      "policy_config": "configs/pusht/pusht2d/act_dec7_v1/config.json",
+      "backbone_file": "resnet18-f37072fd.pth",
+      "backbone_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+      "seed": 1001,
+      "chunk_size": 100,
+      "execution_steps": 16,
+      "batch_size": 64,
+      "updates": 20000,
+      "validation_batch_size": 8,
+      "validation_interval": 500,
+      "checkpoint_interval": 1000,
+      "gradient_clip_norm": 10.0,
+      "optimizer": {
+        "lr": 1e-05,
+        "betas": [
+          0.9,
+          0.999
+        ],
+        "eps": 1e-08,
+        "weight_decay": 0.0001
+      },
+      "scheduler": null,
+      "amp": false,
+      "deterministic": true,
+      "sampling": "uniform real-frame start, replacement, numpy.default_rng(seed)",
+      "image_normalization": "training RGB population mean/std, no ImageNet statistics or augmentation",
+      "loss": "native ACT masked L1 mean over batch*chunk*action + KL10",
+      "validation": "prior z=0 valid-element normalized L1, first/mid/last per validation episode",
+      "selection": "lowest fixed validation prior_valid_l1; strict improvement, earliest tie",
+      "action_clipping": [
+        0,
+        512
+      ],
+      "max_episode_steps": 300
+    },
+    "total_updates": 60000
+  },
+  "training_result": {
+    "updates": 60000,
+    "start_update": 20000,
+    "planned_updates": 60000,
+    "training_complete": true,
+    "last_sha256": "02f411fdaa6c303f5e9de7c9cc04c2a771ac08f8e05844ba8559b2a949c7dcd3",
+    "elapsed_s": 6327.947138353018,
+    "peak_allocated_mib": 5667.595703125,
+    "initial_validation": {
+      "prior_valid_l1": 0.5349442229927239,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "final_validation": {
+      "prior_valid_l1": 0.5418566193853603,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "best": {
+      "best_prior_valid_l1": 0.49309602056728646,
+      "inherited_best_source": "outputs/pusht/pusht2d/train/decoder7_20k_v1/best.pt"
+    },
+    "scope": "decoder7_single_variable_20k"
+  },
+  "completion_check": {
+    "verified_updates": 40000,
+    "last_sha256": "02f411fdaa6c303f5e9de7c9cc04c2a771ac08f8e05844ba8559b2a949c7dcd3",
+    "final_validation": {
+      "prior_valid_l1": 0.5418566193853603,
+      "valid_elements": 6568,
+      "positions": 60
+    }
+  },
+  "milestones": {
+    "20000": {
+      "train_l1_last_1000": 0.056668650541454556,
+      "validation": {
+        "prior_valid_l1": 0.5349442229927239,
+        "valid_elements": 6568,
+        "positions": 60
+      }
+    },
+    "40000": {
+      "train_l1_last_1000": 0.04041077744215727,
+      "validation": {
+        "prior_valid_l1": 0.5395876829865208,
+        "valid_elements": 6568,
+        "positions": 60
+      }
+    },
+    "60000": {
+      "train_l1_last_1000": 0.033160377720370886,
+      "validation": {
+        "prior_valid_l1": 0.5418566193853603,
+        "valid_elements": 6568,
+        "positions": 60
+      }
+    }
+  },
+  "closed_loop_status": "pending"
+}

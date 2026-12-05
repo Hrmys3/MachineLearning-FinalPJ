@@ -1,5 +1,9 @@
 # Push-T 项目交接
 
+## decoder7 从20k续训到60k的入口
+
+scripts/pusht/tools/pusht2d/extend_training.py 只扩展累计更新预算，按旧签名恢复完整训练状态，用新配置保存后续 checkpoint。真实权重从19000恢复到19001，逐项对比原训练日志（含64个采样位置、loss和梯度范数）完全一致。证据在 outputs/pusht/pusht2d/checks/decoder7_budget_extension_19001_v1。按 7354fe4 从20k继续完成40,000次更新，耗时约105分钟。20k／40k／60k固定验证L1分别为0.53494／0.53959／0.54186，60k闭环待评测。完整训练与校验结果见 experiments/pusht/pusht2d/decoder7_60k_from20k_v1/summary.json。新目录内 training_config.json 供中断恢复及评测使用。
+
 ## 2026-12-05：decoder7 last 执行8/16/32步100开发初态对照完成
 
 脚本已先提交b524f50 feat(pusht_2d): add frozen-checkpoint execution horizon evaluation，随后完成8/32步各100轮，16步复用已核验历史结果。固定同一20k末轮权重及800000—800099初态、预测100/10Hz/最多300步/coverage>0.95。8/16/32成功分别15/12/9，异常均0；平均最高覆盖50.31%/59.73%/60.48%，平均最终覆盖38.40%/36.97%/35.37%。达到80%覆盖后末覆盖下降至少20个百分点分别8/35、25/44、18/42。8对16双方成功3、仅8步成功12、仅16步成功9。8步可作为后续候选，但最高覆盖下降且单种子开发成功差仅3轮，不证明稳定优势。
