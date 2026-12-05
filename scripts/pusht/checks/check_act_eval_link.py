@@ -39,7 +39,7 @@ def check_gpu(args):
 def main(args):
     evaluation = getattr(args, "evaluation", False)
     layout_id = getattr(args, "layout_id", 0)
-    extended = evaluation and getattr(args, "verify_layout_file", False) and args.steps == 1000
+    extended = evaluation and getattr(args, "verify_layout_file", False) and args.steps in (1000, 1500)
     if not extended and not 1 <= args.steps <= (600 if evaluation else 51):
         raise ValueError("invalid action budget")
     if evaluation and layout_id not in range(10) and not (extended and layout_id in range(30,55)):

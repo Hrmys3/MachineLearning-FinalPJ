@@ -12,7 +12,7 @@ parser.add_argument('--checkpoint-dir',type=Path,default=root/'outputs/pusht/tra
 parser.add_argument('--development-layout', type=int, choices=(*range(10), *range(30,55)))
 parser.add_argument('--official-root', type=Path)
 parser.add_argument('--idle-memory-mib', type=int, choices=(9,64), default=9)
-parser.add_argument('--steps', type=int, choices=(600, 1000), default=600)
+parser.add_argument('--steps', type=int, choices=(600, 1000, 1500), default=600)
 args=parser.parse_args()
 if args.steps != 600 and args.development_layout is None:
     parser.error('extended diagnostics require an official development layout')

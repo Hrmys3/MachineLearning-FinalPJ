@@ -6,7 +6,7 @@ if [[ $# != 4 && ( $# != 5 || ${5:-} != --compact-transit ) ]]; then
     exit 2
 fi
 steps=${PUSHT_EVAL_STEPS:-600}
-[[ $steps == 600 || $steps == 1000 ]] || { echo "PUSHT_EVAL_STEPS must be 600 or 1000" >&2; exit 2; }
+[[ $steps == 600 || $steps == 1000 || $steps == 1500 ]] || { echo "PUSHT_EVAL_STEPS must be 600, 1000 or 1500" >&2; exit 2; }
 layout=$1
 head_path=$2
 gpu=$3
@@ -18,7 +18,7 @@ sim_python=${SIM_PYTHON:-python}
 exp=experiments/pusht/fixed_layout92_act_v1
 absolute=outputs/pusht/train/fixed92_fit_v1
 residual=outputs/pusht/train/fixed92_residual_v1
-[[ $layout =~ ^[0-9]$ || ( $steps == 1000 && $layout =~ ^(3[0-9]|4[0-9]|5[0-4])$ ) ]]
+[[ $layout =~ ^[0-9]$ || ( $steps != 600 && $layout =~ ^(3[0-9]|4[0-9]|5[0-4])$ ) ]]
 [[  -f $head_path && -f "$ROBODOJO_ROOT/Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_${layout}.json" ]]
 "$policy_python" -c 'import numpy, torch'
 "$sim_python" -c 'from importlib.util import find_spec; assert find_spec("isaacsim")'

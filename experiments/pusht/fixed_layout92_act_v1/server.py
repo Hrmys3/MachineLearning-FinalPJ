@@ -49,7 +49,7 @@ def bind_checkpoint(checkpoint_dir, output, choice, training_result):
 def main(args):
     if args.max_existing_gpu_mib < 0 or not 0 <= args.max_existing_gpu_utilization <= 100:
         raise ValueError('invalid authorized GPU usage limits')
-    if not 1 <= args.max_actions <= (1000 if args.evaluation else 51):
+    if not 1 <= args.max_actions <= (1500 if args.evaluation else 51):
         raise ValueError('invalid max-actions')
     if args.overlap_targets and not args.fuse_residual_dir:
         raise ValueError('overlap requires the per-step fusion policy')
@@ -463,5 +463,5 @@ if __name__ == '__main__':
     parser.add_argument("--max-existing-gpu-utilization", type=int, default=0)
     parser.add_argument('--max-actions', type=int, default=1)
     parser.add_argument('--execution-horizon', type=int, default=50)
-    parser.add_argument('--evaluation', action='store_true', help='allow up to 1000 actions and native early termination')
+    parser.add_argument('--evaluation', action='store_true', help='allow up to 1500 actions and native early termination')
     raise SystemExit(main(parser.parse_args()))
