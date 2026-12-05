@@ -156,6 +156,21 @@ def main(args):
                 if cap is not None and not (np.isfinite(cap) and cap > 0):
                     raise ValueError('arm target limits must be positive finite numbers')
             protocol['arm_target_limits'] = dict(dt=0.04, speed=args.arm_speed_limit, acceleration=args.arm_accel_limit)
+        tip = None
+        if args.left_tip_xy_speed is not None:
+            from tip_xy import TipXYLimit
+
+            if (not np.isfinite(args.left_tip_xy_speed) or args.left_tip_xy_speed <= 0 or
+                    horizon != 1 or representation != 'absolute' or args.correction_head or
+                    args.fuse_residual_dir or limit_targets):
+                raise ValueError('tip XY limit requires standalone per-step absolute ACT and a positive speed')
+            urdf = UPSTREAM.parent / 'Assets/Robots/x5/X5A.urdf'
+            tip = TipXYLimit(urdf, args.left_tip_xy_speed)
+            protocol['left_tip_xy'] = dict(speed_mps=tip.speed, dt=tip.dt, link='link8',
+                                           reference='previous commanded tip, initial observed open gripper',
+                                           local_point_m=tip.face.tolist(), urdf_sha256=digest(urdf),
+                                           mesh_sha256=digest(urdf.parent/'meshes/link8.STL'))
+            shutil.copy2(Path(__file__).with_name('tip_xy.py'), args.output/'tip_xy.py')
         protocol['checkpoint_verification'] = 'fixed92 offline strict reload and inference'
         (args.output / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
         shutil.copy2(__file__, args.output / 'server_source.py')
@@ -249,6 +264,8 @@ def main(args):
 
             def reset(self):
                 result['resets'] += 1
+                if tip is not None:
+                    tip.reset()
                 self.previous_targets.clear()
                 self.previous_velocities.clear()
                 chunks.clear()
@@ -326,6 +343,11 @@ def main(args):
                     keys = ('left_arm_joint_state','left_ee_joint_state','right_arm_joint_state','right_ee_joint_state')
                     actions = [dict(zip(keys, np.split(combined, [6,7,13])))]
                     result['actions'] = [{k: v.tolist() for k,v in actions[0].items()}]
+                if tip is not None:
+                    components['raw_action'] = result['actions'][0]
+                    sent, components['tip_xy'] = tip.project(result['received_state'], actions[0])
+                    actions = [sent]
+                    result['actions'] = [{k: v.tolist() for k, v in sent.items()}]
                 if limit_targets:
                     components['raw_action'] = result['actions'][0]
                     actions = [self.limit_arm_targets(actions[0])]
@@ -380,6 +402,7 @@ if __name__ == '__main__':
     parser.add_argument('--fuse-residual-dir', type=Path, help='blend the absolute and residual policies')
     parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
+    parser.add_argument('--left-tip-xy-speed', type=float, help='left link8 distal face XY target speed in m/s')
     parser.add_argument('--arm-speed-limit', type=float, help='maximum per-joint target speed in rad/s')
     parser.add_argument('--arm-accel-limit', type=float, help='maximum per-joint target acceleration in rad/s²')
     parser.add_argument('--correction-scale', type=float, default=1.0, help='fraction of the learned correction to apply (0 to 1)')
