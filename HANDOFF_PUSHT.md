@@ -1,5 +1,11 @@
 # Push-T 项目交接
 
+## 2026-12-05：decoder7执行长度对照入口完成，待100初态评测
+
+新增独立tools入口eval_execution_horizon.py与summarize_execution_horizon.py，保持历史训练签名与配置不变，显式冻结推理执行长度及运行源码。真实图像检查8/16/32预测前缀逐值一致、队列补充正确；16步在800000/800003复评，原始/执行动作逐值一致、覆盖率1e-12容差一致，分别300步失败/188步成功。GPU0为14MiB占用，其中已有进程3MiB图形上下文，无计算进程；新入口显式UUID模式允许<=32MiB图形开销且零利用率，旧守卫不变。语法与diff检查通过。
+
+计划固定decoder7 last SHA256 e274626b02f8779811f4894c18753ec1bdbeedb1104832c3dc56c15c541c4ce4，新增8/32步各100初态，复用历史16步12/100；不修改已有评测。协议和命令见docs/pusht/PUSHT_2D_EXECUTION_HORIZON.md。此记录尚不代表新增100初态评测完成。
+
 ## 2026-12-05：decoder1＋ImageNet归一化准备及真实数据检查完成，未训练
 
 按用户授权仅完成统计复制、配置复制和真实数据检查。新增configs/pusht/pusht2d/imagenet_stats_v1.json，RGB均值[0.485,0.456,0.406]、标准差[0.229,0.224,0.225]，形状[3,1,1]；保留state/action的train166统计及原数据revision/split哈希，注明ImageNet统计来源，移除不适用的图像count_pixels，不将常量称作本数据估计。decoder1_imagenetnorm_20k_v1.json相较baseline20k_v1仅改变stats、image_normalization说明和scope，仍decoder1、seed1001、batch64、lr1e-5、20k预算，其余模型与预处理不变。
