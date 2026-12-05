@@ -604,3 +604,5 @@ box11全程负夹爪/无向上，44/50块将闭合放H外；box56仅44/100步正
 采用REFLECT的多源事件时间线组织思路、Sentinel的动作不一致/无进展区分（报告有原论文链接），未复现LLM规划或STAC统计检测。未来夹爪符号冲突失败3.7–8.5%、选中成功1.0–2.4%，但ACT窗口长度/hold截断不同，不能据此宣称检测准确率。接触只采20Hz边界、无力/子步日志，视觉偏差与接触几何尚不能隔离。
 
 报告、复现脚本和小型JSON：experiments/lift/object_types_failure_analysis_v1/；完整图与JSON：outputs/lift/object_types_failure_analysis_v1/。10例各有时序图与按GIF时长取帧的关键帧图，全部目视复核；21条轨迹步数/实际执行动作核对通过，源四类日志SHA记录在summary。建议先采子步全碰撞体/力/指垫位姿（尤其sphere89/62），再对方块阶段推迟进行同模型同线程H2/H5复核，对圆形物体分别控制接近偏移或闭合时机；任何oracle/强制闭合明确标为诊断规则，不冒充纯ACT。未commit/push/发布，保留其他现有修改。
+
+三类评测的发布复跑配置位于 `experiments/lift/object_types_dev100_v1/replay_configs/`。已从固定 checkpoint 的 train_episode_ids 核对 50 个不同训练 episode。三份 YAML 相对运行时归档仅更正 train.budget 为 50。多物体入口今后生成配置时也为该固定权重记录 50。原始 300 轮结果仍对应历史冻结参数。

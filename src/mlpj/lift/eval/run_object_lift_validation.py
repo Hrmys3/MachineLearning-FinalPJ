@@ -26,6 +26,8 @@ def main():
     kinds=['box','cylinder','sphere'];jobs=[]
     for kind in kinds:
         config=load_config(args.config)
+        # The checkpoint pinned above was trained on 50 distinct PH episodes.
+        config['train']['budget'] = 50
         config['random_set']['path']=str(args.sets/f'{kind}.hdf5')
         config['eval'].update(initial_states='random',policy='act_hold',phase_diagnostics=True,
                               episode_ids=[0] if args.smoke else None,episode_limit=None)

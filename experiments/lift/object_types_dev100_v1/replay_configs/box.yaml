@@ -1,0 +1,70 @@
+random_set:
+  path: data/lift/object_dev100_v1/box.hdf5
+  count: 100
+  seed: 20261103
+eval:
+  initial_states: random
+  policy: act_hold
+  steps: 100
+  execution_horizon: 2
+  control_freq: 20
+  hold_trigger_height: 0.04
+  hold_trigger_steps: 10
+  metric_confirmation_steps: 10
+  metric_hold_seconds: 2.0
+  hold_position_gain: 1.0
+  hold_rotation_gain: 1.0
+  checkpoint: outputs/lift/act_lift50_s42_v1/checkpoint.pt
+  precision: fp32
+  inference_mode: true
+  compile_model: false
+  num_workers: 2
+  episodes_per_worker: 10
+  episode_limit: null
+  episode_ids: null
+  phase_diagnostics: true
+model:
+  chunk_size: 20
+  hidden_dim: 256
+  dim_feedforward: 1024
+  enc_layers: 4
+  dec_layers: 4
+  nheads: 8
+  backbone: resnet18
+  dropout: 0.1
+  image_size:
+  - 128
+  - 128
+train:
+  budget: 50
+  seed: 42
+  updates: 2000
+  batch_size: 8
+  lr: 0.0001
+  lr_backbone: 1.0e-05
+  weight_decay: 0.0001
+  kl_weight: 10.0
+  gradient_clip: 1.0
+  pretrained_backbone: true
+  output: outputs/lift/act_lift20_config_v1
+  num_workers: 0
+  pin_memory: false
+  persistent_workers: false
+  prefetch_factor: 2
+  cache_mode: none
+  non_blocking_transfer: false
+  precision: fp32
+  compile_model: false
+performance:
+  torch_threads: 1
+  timing_enabled: true
+  cuda_events: false
+  hardware_monitor_enabled: false
+  hardware_sample_seconds: 1.0
+  warmup_updates: 20
+  profiler_enabled: false
+  profiler_active_steps: 5
+video:
+  save_rollout: true
+  frame_stride: 1
+  auto_make_grids: true
