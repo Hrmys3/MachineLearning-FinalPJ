@@ -109,6 +109,18 @@ def main(args):
                     'matmul_allow_tf32': False, 'python': sys.version, 'torch': str(torch.__version__),
                     'torchvision': str(torchvision.__version__), 'websockets': websockets.__version__,
                     'xpolicylab_head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=UPSTREAM, text=True).strip()}
+        if args.correction_head:
+            if args.fuse_residual_dir or representation != 'absolute' or horizon != 1:
+                raise ValueError('correction head requires the per-step absolute policy')
+            artifact = torch.load(args.correction_head, map_location='cpu', weights_only=True)
+            training = json.loads((args.correction_head.parent/'result.json').read_text())
+            head_hash = digest(args.correction_head)
+            if (not training['ok'] or head_hash != training['head_sha256'] or
+                    artifact['base_checkpoint_sha256'] != checkpoint_hash or
+                    artifact['stats_sha256'] != protocol['stats_sha256'] or
+                    artifact['architecture'] != [512,64,14] or artifact['activation'] != 'ReLU'):
+                raise ValueError('incompatible correction head')
+            protocol['correction_head_sha256'] = head_hash
         residual_model = None
         if args.fuse_residual_dir:
             if representation != 'absolute' or horizon != 1:
@@ -157,6 +169,22 @@ def main(args):
             residual_cfg.update({k: v for k,v in residual_params['model'].items() if k != 'ckpt_dir'})
             residual_model = Model(residual_cfg)
             residual_model.model.query_frequency = 1
+        correction_event = {}
+        if args.correction_head:
+            head = torch.nn.Sequential(torch.nn.Linear(512,64), torch.nn.ReLU(), torch.nn.Linear(64,14))
+            head.load_state_dict(artifact['head_state_dict'])
+            head.cuda().eval().requires_grad_(False)
+
+            def correct_output(module, inputs, output):
+                correction = head(inputs[0])
+                corrected = output + correction
+                if not torch.isfinite(corrected).all():
+                    raise ValueError('non-finite corrected action')
+                correction_event.update(base_norm=output[0,0].detach().cpu().tolist(),
+                                        correction_norm=correction[0,0].detach().cpu().tolist())
+                return corrected
+
+            model.model.policy.model.action_head.register_forward_hook(correct_output)
         anchor = np.zeros(14, dtype=np.float32)
         original_post_process = model.model.post_process
         if representation == "residual":
@@ -265,6 +293,8 @@ def main(args):
                        'observation_sequence': result['observation_updates'],
                        'actions': result['actions'], 'cache_action_max_abs_error': float(np.max(np.abs(expected-packed))),
                        'seconds': result['inference_seconds']}
+                if correction_event:
+                    row['learned_correction'] = correction_event.copy()
                 if components:
                     row['components'] = components
                 save_event('action_events.jsonl', row)
@@ -307,6 +337,7 @@ if __name__ == '__main__':
     parser.add_argument('--fuse-residual-dir', type=Path, help='blend the absolute and residual policies')
     parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
+    parser.add_argument('--correction-head', type=Path, help='apply a frozen-feature correction before action denormalization')
     parser.add_argument('--offline-report', type=Path, default=ROOT/'outputs/pusht/fixed92_recipe/offline.json')
     parser.add_argument('--checkpoint-dir', type=Path, required=True)
     parser.add_argument('--checkpoint', choices=('best', 'last'), default='last',
