@@ -1,5 +1,13 @@
 # Push-T 项目交接
 
+## 2026-12-05：decoder1＋ImageNet归一化准备及真实数据检查完成，未训练
+
+按用户授权仅完成统计复制、配置复制和真实数据检查。新增configs/pusht/pusht2d/imagenet_stats_v1.json，RGB均值[0.485,0.456,0.406]、标准差[0.229,0.224,0.225]，形状[3,1,1]；保留state/action的train166统计及原数据revision/split哈希，注明ImageNet统计来源，移除不适用的图像count_pixels，不将常量称作本数据估计。decoder1_imagenetnorm_20k_v1.json相较baseline20k_v1仅改变stats、image_normalization说明和scope，仍decoder1、seed1001、batch64、lr1e-5、20k预算，其余模型与预处理不变。
+
+专项入口scripts/pusht/checks/pusht2d/imagenet_norm/check_normalization.py：真实train batch64（含末帧padding）前向/反向及推理通过；输入RGB/255一次，ResNet入口hook实测与一次ImageNet归一化逐值一致；状态/动作归一化保持原统计，动作反归一化通过。100项骨干权重/缓冲区与本地ImageNet权重逐值相同；相同种子下新旧全部核心网络初值一致。损失66.00311279、所有可训练参数梯度有限，预测[2,100,2]、动作[2,2]，检查峰值allocated2511.40MiB。优化器更新0，不复用检查模型启动训练。
+
+完整证据outputs/pusht/pusht2d/checks/decoder1_imagenetnorm_v1；小型摘要experiments/pusht/pusht2d/decoder1_imagenetnorm_20k_v1/preflight.json。新检查放独立子目录并单独归档源码，不改变旧训练/评测签名；两组历史checkpoint的来源文件哈希复核保持一致。未运行20k新训练、未评测新模型；本次未暂存、commit/push/发布。该目录另准备仅含本节的handoff.patch，供用户选择性暂存，避免混入其他历史交接改动。
+
 ## 2026-12-04：二维数据版本固定、完整性审计与划分完成
 
 在pusht_2d独立环境固定lerobot/pusht的v2.1提交6e1d9c95aaf8abb19342e723935b6af7c54b5903，匹配LeRobot0.3.3；418文件/9,493,572字节全部通过远端LFS或Git blob哈希校验。206条、25,650帧的索引/时间戳/数值/动作范围及全部视频解码通过；18处原生读取器动作块、padding、TorchCodec/PyAV图像一致性通过。训练样本拼图与方向诊断通过；未训练或重放物理成功率。

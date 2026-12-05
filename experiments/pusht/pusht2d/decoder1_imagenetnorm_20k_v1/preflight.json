@@ -1,0 +1,56 @@
+{
+  "status": "passed",
+  "scope": "real-data forward/backward/inference; no optimizer update or formal training",
+  "config_differences": [
+    "image_normalization",
+    "scope",
+    "stats"
+  ],
+  "n_decoder_layers": 1,
+  "train_frames": 20482,
+  "batch_size": 64,
+  "image_mean": [
+    0.485,
+    0.456,
+    0.406
+  ],
+  "image_std": [
+    0.229,
+    0.224,
+    0.225
+  ],
+  "state_action_statistics_unchanged": true,
+  "source_images_converted_once": true,
+  "backbone_input_exactly_matches_single_imagenet_normalization": true,
+  "same_initial_model_weights_as_baseline": true,
+  "pretrained_backbone_keys_checked": 100,
+  "loss": 66.00311279296875,
+  "loss_components": {
+    "l1_loss": 0.5476229190826416,
+    "kld_loss": 6.545549392700195
+  },
+  "all_gradients_finite": true,
+  "prediction_shape": [
+    2,
+    100,
+    2
+  ],
+  "action_shape": [
+    2,
+    2
+  ],
+  "optimizer_updates": 0,
+  "peak_allocated_mib": 2511.40234375,
+  "formal_training_started": false,
+  "provenance": {
+    "script_sha256": "0be0bd6bc8b11f04f369e3dc1039d055310222c81fd82d23751b5027232c6583",
+    "config_sha256": "4ab0321fafe785c83199c291507164e18c915d795ad60c29f8202923c60bb865",
+    "baseline_config_sha256": "828ae908736b8aaeec51a4b4a985df954f79e50535cb603d5a6a058840ec82e2",
+    "normalization_stats_sha256": "19a7827bf886d97876b4ed08873c5f1aa1dc1d9f5394f6bfcea2d683bb281861",
+    "baseline_stats_sha256": "683622ab3da12493d9c9301e57da6896d02ce77990998f1270d0141ae4a139ba"
+  },
+  "source_commit": "b909aee563e5bc29c05c4fadff127041387e332d",
+  "artifacts": "outputs/pusht/pusht2d/checks/decoder1_imagenetnorm_v1",
+  "config": "configs/pusht/pusht2d/decoder1_imagenetnorm_20k_v1.json",
+  "statistics": "configs/pusht/pusht2d/imagenet_stats_v1.json"
+}

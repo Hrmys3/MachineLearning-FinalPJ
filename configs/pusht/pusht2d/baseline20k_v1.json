@@ -1,0 +1,41 @@
+{
+  "scope": "formal_baseline_20k",
+  "dataset": "configs/pusht/pusht2d/dataset_v1.json",
+  "split": "configs/pusht/pusht2d/splits_v1.json",
+  "stats": "experiments/pusht/pusht2d/data_audit_v1/train_stats.json",
+  "data_manifest": "data/pusht/pusht2d/pusht_v21_manifest.json",
+  "policy_config": "configs/pusht/pusht2d/act_v1/config.json",
+  "backbone_file": "resnet18-f37072fd.pth",
+  "backbone_sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+  "seed": 1001,
+  "chunk_size": 100,
+  "execution_steps": 16,
+  "batch_size": 64,
+  "updates": 20000,
+  "validation_batch_size": 8,
+  "validation_interval": 500,
+  "checkpoint_interval": 1000,
+  "gradient_clip_norm": 10.0,
+  "optimizer": {
+    "lr": 1e-05,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "weight_decay": 0.0001
+  },
+  "scheduler": null,
+  "amp": false,
+  "deterministic": true,
+  "sampling": "uniform real-frame start, replacement, numpy.default_rng(seed)",
+  "image_normalization": "training RGB population mean/std, no ImageNet statistics or augmentation",
+  "loss": "native ACT masked L1 mean over batch*chunk*action + KL10",
+  "validation": "prior z=0 valid-element normalized L1, first/mid/last per validation episode",
+  "selection": "lowest fixed validation prior_valid_l1; strict improvement, earliest tie",
+  "action_clipping": [
+    0,
+    512
+  ],
+  "max_episode_steps": 300
+}

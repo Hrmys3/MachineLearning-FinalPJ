@@ -1,0 +1,88 @@
+{
+  "revision": "6e1d9c95aaf8abb19342e723935b6af7c54b5903",
+  "split_sha256": "2473b6d179fc921b8a461598e16c3116b283eb6b1ef341b21b2515b2b4f74b25",
+  "method": "observation.state/action: unchanged train166 population statistics; observation.image: fixed ImageNet1K RGB normalization constants, not estimated from PushT pixels",
+  "stats": {
+    "observation.state": {
+      "mean": [
+        223.85799502129782,
+        295.93238715056435
+      ],
+      "std": [
+        101.42831623806093,
+        97.3116628504012
+      ],
+      "min": [
+        13.45642375946045,
+        32.93829345703125
+      ],
+      "max": [
+        496.14617919921875,
+        510.9578857421875
+      ],
+      "count": 20482
+    },
+    "action": {
+      "mean": [
+        222.9992676496436,
+        296.72961624841327
+      ],
+      "std": [
+        101.1206446594409,
+        96.84950041497828
+      ],
+      "min": [
+        12.0,
+        25.0
+      ],
+      "max": [
+        497.0,
+        511.0
+      ],
+      "count": 20482
+    },
+    "observation.image": {
+      "mean": [
+        [
+          [
+            0.485
+          ]
+        ],
+        [
+          [
+            0.456
+          ]
+        ],
+        [
+          [
+            0.406
+          ]
+        ]
+      ],
+      "std": [
+        [
+          [
+            0.229
+          ]
+        ],
+        [
+          [
+            0.224
+          ]
+        ],
+        [
+          [
+            0.225
+          ]
+        ]
+      ],
+      "source": "torchvision ResNet18_Weights.IMAGENET1K_V1.transforms(): Normalize constants only; no resize/center crop",
+      "input_range": "RGB float32 in [0,1] after exactly one uint8 /255 conversion",
+      "population_count_applicable": false
+    }
+  },
+  "derived_from": {
+    "path": "experiments/pusht/pusht2d/data_audit_v1/train_stats.json",
+    "sha256": "683622ab3da12493d9c9301e57da6896d02ce77990998f1270d0141ae4a139ba"
+  }
+}
