@@ -39,7 +39,8 @@ def check_gpu(args):
 def main(args):
     evaluation = getattr(args, "evaluation", False)
     layout_id = getattr(args, "layout_id", 0)
-    if not 1 <= args.steps <= (600 if evaluation else 51):
+    extended = evaluation and getattr(args, "verify_layout_file", False) and args.steps == 1000
+    if not extended and not 1 <= args.steps <= (600 if evaluation else 51):
         raise ValueError("invalid action budget")
     if evaluation and layout_id not in range(10):
         raise ValueError("this entry accepts development layouts 0..9 only")
@@ -69,7 +70,7 @@ def main(args):
     shutil.copy2(ROOT / "configs/pusht/eval_protocol_v1.yaml", args.output / "eval_protocol_v1.yaml")
     layout_path = UPSTREAM / f"Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_{layout_id}.json"
     protocol = {"max_existing_gpu_mib": getattr(args, "max_existing_gpu_mib", 9), "max_existing_gpu_utilization": getattr(args, "max_existing_gpu_utilization", 0), "cuda_isolated": isolate_cuda, "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"), "task": "push_T", "layout": layout_id, "physical_gpu": args.device_id,
-                "gpu_uuid": args.gpu_uuid, "port": args.port, "actions": args.steps,
+                "gpu_uuid": args.gpu_uuid, "port": args.port, "actions": args.steps, "extended_diagnostic": extended,
                 "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                 "upstream_diff": subprocess.check_output(["git", "diff"], cwd=UPSTREAM, text=True),
                 "layout_sha256": hashlib.sha256(layout_path.read_bytes()).hexdigest(),
@@ -107,9 +108,14 @@ def main(args):
             super()._resolve_device_settings(launcher_args)
             launcher_args["active_gpu"] = render_index
 
+    kit_args = zero_delay_kit_args()
+    if os.environ.get('PUSHT_STREAM_SLOT') == '2':
+        kit_args += (' --/app/livestream/port=49102 --/app/livestream/fixedHostPort=48024'
+                     ' --/app/livestream/minHostPort=48024 --/app/livestream/maxHostPort=48044'
+                     ' --/exts/omni.services.transport.server.http/port=8013')
     launcher = MappedLauncher({"headless": True, "enable_cameras": True,
                             "device": f"cuda:{cuda_index}", "multi_gpu": False,
-                            "kit_args": zero_delay_kit_args()})
+                            "kit_args": kit_args})
     app = launcher.app
     env = None
     result = {"ok": False, "scope": ("single development layout evaluation" if evaluation else
@@ -161,7 +167,13 @@ def main(args):
             with patch("src.eval_client.eval_env.WsModelClient", return_value=replay):
                 env = create_eval_env(cfg, app)
             result["scope"] = "official demonstration open-loop replay"
+        if getattr(args, "verify_layout_file", False):
+            env.seed_manager.seed_info[layout_id]["scene_layout"] = str(layout_path)
         env.reset([layout_id])
+        if extended:
+            assert env.step_lim == 600
+            env.step_lim = args.steps
+        result["simulator_timeout_actions"] = int(env.step_lim)
         # 原生run_eval在reset后先注册奖励条件；直接驱动take_action也须保留这一步。
         env.run_reward()
         result["reward_conditions"] = {
@@ -226,6 +238,13 @@ def main(args):
         result["initial"] = snapshot()
         initial_t = result["initial"]["objects"]["t"]
         initial_pad = result["initial"]["objects"]["target_t"]
+        if getattr(args, "verify_layout_file", False):
+            expected = json.loads(layout_path.read_text())
+            for pose, spec in [(initial_t, expected['Rigid']['t'][0]),
+                               (initial_pad, expected['Geometry']['t_cushion'][0])]:
+                if (np.linalg.norm(np.asarray(pose[:2])-spec['default_pos'][:2]) > .002 or
+                        abs(np.dot(pose[3:], spec['default_ori'])) < .999):
+                    raise RuntimeError('reset pose disagrees with frozen layout')
         cov = coverage_cfg["coverage"]
         tracker = CoverageTracker(initial_t[2], cov["threshold"], cov["consecutive_actions"],
                                   cov["require_no_lift_above_initial_m"])

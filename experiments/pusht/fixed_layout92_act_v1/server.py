@@ -49,7 +49,7 @@ def bind_checkpoint(checkpoint_dir, output, choice, training_result):
 def main(args):
     if args.max_existing_gpu_mib < 0 or not 0 <= args.max_existing_gpu_utilization <= 100:
         raise ValueError('invalid authorized GPU usage limits')
-    if not 1 <= args.max_actions <= (600 if args.evaluation else 51):
+    if not 1 <= args.max_actions <= (1000 if args.evaluation else 51):
         raise ValueError('invalid max-actions')
     if args.overlap_targets and not args.fuse_residual_dir:
         raise ValueError('overlap requires the per-step fusion policy')
@@ -146,6 +146,7 @@ def main(args):
             protocol['fusion'] = dict(absolute_weight=args.absolute_weight, artifacts=artifacts, residual_dir=str(residual_dir))
         local = None
         observer = None
+        skills = None
         if args.local_head:
             from local_head import predict, terminal_xy, vision
             if not args.overlap_targets or args.absolute_weight != .75:
@@ -155,7 +156,11 @@ def main(args):
                 raise ValueError('local head binding mismatch')
             with np.load(args.local_head, allow_pickle=False) as archive:
                 local = dict(archive)
-            if 'retarget_weights' in local:
+            if 'push_bank' in local:
+                from push_skill_policy import PushPolicy
+                skills = PushPolicy(local, UPSTREAM.parent/'Assets/Robots/x5/X5A.urdf', args.compact_transit)
+                protocol['compact_transit'] = args.compact_transit
+            elif 'retarget_weights' in local:
                 from visual_retarget import VisualRetarget
                 observer = VisualRetarget(local)
             protocol['local_head'] = evidence
@@ -279,6 +284,8 @@ def main(args):
 
             def reset(self):
                 result['resets'] += 1
+                if skills is not None:
+                    skills.reset()
                 if observer is not None:
                     observer.reset()
                 if tip is not None:
@@ -300,6 +307,8 @@ def main(args):
                                      'sha256': hashlib.sha256(image.tobytes()).hexdigest()}
                     arrays[name] = image
                 if local is not None:
+                    if skills is not None:
+                        skills.observe(model.model.t, arrays, obs['state'])
                     self.visual = vision(arrays)
                     if observer is not None:
                         self.offset, self.confidence = observer.update(
@@ -365,7 +374,10 @@ def main(args):
                                 components['pose_score'] = self.confidence
                                 if 'terminal_maps' in local:
                                     components['terminal_xy'] = terminal_xy(local, offset).tolist()
-                            chunk, components['active_center'] = predict(local, anchor, chunk, self.visual, t_before, offset)
+                            if skills is not None:
+                                chunk, components['push_skill'] = skills.targets(chunk)
+                            else:
+                                chunk, components['active_center'] = predict(local, anchor, chunk, self.visual, t_before, offset)
                         chunks.appendleft(chunk)
                         aligned = [past[age] for age, past in enumerate(chunks)]
                         combined = np.average(aligned, axis=0, weights=overlap_weights[:len(chunks)]).astype(np.float32)
@@ -435,6 +447,7 @@ if __name__ == '__main__':
     parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
     parser.add_argument('--left-tip-xy-speed', type=float, help='left link8 distal face XY target speed in m/s')
+    parser.add_argument('--compact-transit', action='store_true', help='shorten free-space transit between learned pushes')
     parser.add_argument('--local-head', type=Path, help='trained observation-conditioned fusion readout')
     parser.add_argument('--arm-speed-limit', type=float, help='maximum per-joint target speed in rad/s')
     parser.add_argument('--arm-accel-limit', type=float, help='maximum per-joint target acceleration in rad/s²')
@@ -450,5 +463,5 @@ if __name__ == '__main__':
     parser.add_argument("--max-existing-gpu-utilization", type=int, default=0)
     parser.add_argument('--max-actions', type=int, default=1)
     parser.add_argument('--execution-horizon', type=int, default=50)
-    parser.add_argument('--evaluation', action='store_true', help='allow up to 600 actions and native early termination')
+    parser.add_argument('--evaluation', action='store_true', help='allow up to 1000 actions and native early termination')
     raise SystemExit(main(parser.parse_args()))
