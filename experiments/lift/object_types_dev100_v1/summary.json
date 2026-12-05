@@ -1,0 +1,252 @@
+{
+  "box": {
+    "native": {
+      "counts": {
+        "success_any": 98,
+        "stable_native_success_10_steps": 97,
+        "success_final": 97,
+        "first_lift_hold_success": 95
+      },
+      "lift_latency": {
+        "observed": 97,
+        "not_observed_or_incomplete": 3,
+        "mean_steps": 43.22680412371134,
+        "median_steps": 42,
+        "min_steps": 34,
+        "max_steps": 89,
+        "mean_seconds": 2.161340206185567,
+        "median_seconds": 2.1
+      },
+      "hold_status": {
+        "success": 95,
+        "height_condition_lost": 0,
+        "insufficient_window": 2,
+        "no_confirmed_lift": 3
+      }
+    },
+    "geometric": {
+      "counts": {
+        "success_any": 98,
+        "stable_native_success_10_steps": 97,
+        "success_final": 97,
+        "first_lift_hold_success": 95
+      },
+      "lift_latency": {
+        "observed": 97,
+        "not_observed_or_incomplete": 3,
+        "mean_steps": 43.350515463917525,
+        "median_steps": 42,
+        "min_steps": 34,
+        "max_steps": 90,
+        "mean_seconds": 2.167525773195876,
+        "median_seconds": 2.1
+      },
+      "hold_status": {
+        "success": 95,
+        "height_condition_lost": 0,
+        "insufficient_window": 2,
+        "no_confirmed_lift": 3
+      }
+    },
+    "failures": [
+      {
+        "episode_id": 11,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 56,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 75,
+        "hold_status": "insufficient_window",
+        "first_lift_step": 89,
+        "final": true,
+        "first_loss": null
+      },
+      {
+        "episode_id": 94,
+        "hold_status": "insufficient_window",
+        "first_lift_step": 62,
+        "final": true,
+        "first_loss": null
+      },
+      {
+        "episode_id": 99,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": 82
+      }
+    ],
+    "wall_seconds": 3415.134526901995
+  },
+  "cylinder": {
+    "native": {
+      "counts": {
+        "success_any": 97,
+        "stable_native_success_10_steps": 97,
+        "success_final": 97,
+        "first_lift_hold_success": 97
+      },
+      "lift_latency": {
+        "observed": 97,
+        "not_observed_or_incomplete": 3,
+        "mean_steps": 46.09278350515464,
+        "median_steps": 46,
+        "min_steps": 42,
+        "max_steps": 52,
+        "mean_seconds": 2.304639175257732,
+        "median_seconds": 2.3
+      },
+      "hold_status": {
+        "success": 97,
+        "height_condition_lost": 0,
+        "insufficient_window": 0,
+        "no_confirmed_lift": 3
+      }
+    },
+    "geometric": {
+      "counts": {
+        "success_any": 97,
+        "stable_native_success_10_steps": 97,
+        "success_final": 97,
+        "first_lift_hold_success": 97
+      },
+      "lift_latency": {
+        "observed": 97,
+        "not_observed_or_incomplete": 3,
+        "mean_steps": 46.18556701030928,
+        "median_steps": 46,
+        "min_steps": 42,
+        "max_steps": 52,
+        "mean_seconds": 2.3092783505154637,
+        "median_seconds": 2.3
+      },
+      "hold_status": {
+        "success": 97,
+        "height_condition_lost": 0,
+        "insufficient_window": 0,
+        "no_confirmed_lift": 3
+      }
+    },
+    "failures": [
+      {
+        "episode_id": 1,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 62,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 89,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      }
+    ],
+    "wall_seconds": 3414.719868679007
+  },
+  "sphere": {
+    "native": {
+      "counts": {
+        "success_any": 95,
+        "stable_native_success_10_steps": 95,
+        "success_final": 95,
+        "first_lift_hold_success": 95
+      },
+      "lift_latency": {
+        "observed": 95,
+        "not_observed_or_incomplete": 5,
+        "mean_steps": 47.873684210526314,
+        "median_steps": 48,
+        "min_steps": 43,
+        "max_steps": 53,
+        "mean_seconds": 2.393684210526316,
+        "median_seconds": 2.4
+      },
+      "hold_status": {
+        "success": 95,
+        "height_condition_lost": 0,
+        "insufficient_window": 0,
+        "no_confirmed_lift": 5
+      }
+    },
+    "geometric": {
+      "counts": {
+        "success_any": 95,
+        "stable_native_success_10_steps": 95,
+        "success_final": 95,
+        "first_lift_hold_success": 95
+      },
+      "lift_latency": {
+        "observed": 95,
+        "not_observed_or_incomplete": 5,
+        "mean_steps": 47.873684210526314,
+        "median_steps": 48,
+        "min_steps": 43,
+        "max_steps": 53,
+        "mean_seconds": 2.393684210526316,
+        "median_seconds": 2.4
+      },
+      "hold_status": {
+        "success": 95,
+        "height_condition_lost": 0,
+        "insufficient_window": 0,
+        "no_confirmed_lift": 5
+      }
+    },
+    "failures": [
+      {
+        "episode_id": 1,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 16,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 54,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 62,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      },
+      {
+        "episode_id": 89,
+        "hold_status": "no_confirmed_lift",
+        "first_lift_step": null,
+        "final": false,
+        "first_loss": null
+      }
+    ],
+    "wall_seconds": 3414.557875567989
+  }
+}

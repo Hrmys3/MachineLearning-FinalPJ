@@ -118,6 +118,8 @@ python scripts/lift/tools/adapt_act.py
 
 ## 模型训练
 
+训练样本、模型逐层张量、动作执行和评价的完整关系见 [ACT数据流说明](docs/lift/ACT50_H2_DATAFLOW.md)，其中区分历史实验记录与新采集的内部量。
+
 先进行小规模流程检查，再运行训练入口：
 
 ```bash
@@ -193,7 +195,7 @@ python scripts/lift/eval/make_eval_grid.py --input outputs/lift/act_random100_v2
 
 推理时设置 `ACT_PRETRAINED=0` 是为避免重复下载初始化权重，之后仍会加载 checkpoint 中的完整模型参数。
 
-评测必须通过 `--output` 指定新实验目录。批量入口拒绝已有实验目录，单轮入口拒绝已有逐轮目录；包括失败运行在内均不自动覆盖。默认配置为纯 ACT、100步、100个随机开发初态；`--index 0` 为单轮在所选初态集中的索引。旧验证集使用 `--initial-states valid`。
+评测必须通过 `--output` 指定新实验目录。批量入口拒绝已有实验目录，单轮入口拒绝已有逐轮目录；包括失败运行在内均不自动覆盖。默认配置的策略以 `eval.policy` 为准，评测100步、100个随机开发初态；`--index 0` 为单轮在所选初态集中的索引。旧验证集使用 `--initial-states valid`。
 
 执行长度H可用 `--execution-horizon 1` 覆盖 `eval.execution_horizon`，不传时沿用YAML。H须为正整数且不超过checkpoint预测长度K；不会改变20Hz或整轮步数。H=1/2/5对照时只改变该参数并分别使用新输出目录，例如：
 
@@ -246,7 +248,7 @@ python tests/lift/test_project_config.py
 
 ## 性能测量与加速
 
-速度选项也在 `configs/lift/default.yaml`：训练支持内存缓存、DataLoader预取、固定页内存、异步传输、混合精度；评测支持有限轮次模型复用、多worker、inference_mode和视频保存开关。默认仍为FP32、逐轮进程隔离及完整视频，计时单独输出为 `performance.json`，不修改成功指标。编译为实验选项，效果需要另测。
+速度选项也在 `configs/lift/default.yaml`：训练支持内存缓存、DataLoader预取、固定页内存、异步传输、混合精度；评测支持有限轮次模型复用、多worker、inference_mode和视频保存开关。当前默认使用FP32及完整视频；worker数、模型复用与inference_mode以YAML为准，计时单独输出为 `performance.json`，不修改成功指标。编译为实验选项，效果需要另测。
 
 正式训练/评测直接运行原入口，不经过测速脚本。可先在现有YAML分组中修改以下字段（其余训练与评测参数保留）：
 
@@ -282,6 +284,10 @@ MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/tools/benchmark_speed.py --k
 测速专用的方案、重复次数、更新数、初态数量和输出目录仍在命令行指定，不写入统一YAML；测速脚本会为各方案生成实际配置，不能用当前YAML推断测速时的最终参数。
 
 查看各测速目录的 `comparison.json`；速度比是“基线总耗时中位数÷该方案总耗时中位数”，大于1表示更快。1.276倍对应约21.6%的耗时减少，不能把两者混用。同时核对完成情况、训练实际更新数与验证误差、推理配对指标及动作差异；总耗时包含启动和输出，不等于纯模型前向时间。`--no-video` 对两侧共同关闭保存，仍保留双相机观测和全部仿真步数。对并行方案同时报告批量吞吐和单轮延迟，重叠阶段的累计时间不能直接相加。重复同一批初态用于测速度稳定性，不会增加独立初态数量。可先小规模测速，再用100初态验证正确性。选项、硬件监控、计时含义及限制见 [性能对照说明](docs/lift/PERFORMANCE.md)。
+
+## 单物体跨类型评测
+
+可将每轮物体固定为方块、圆柱或球，使用现有模型测试零样本泛化。独立生成配对初态、恢复后核验真实几何，同时保留原生高度指标与新增最低点离桌指标；用法和边界见 [跨物体评测](docs/lift/OBJECT_GENERALIZATION.md)。
 
 ## 文件管理
 

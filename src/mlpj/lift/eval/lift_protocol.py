@@ -152,7 +152,7 @@ def experiment_config(args):
         "splits_sha256": hashlib.sha256(Path("data/lift/lift_act/splits.json").read_bytes()).hexdigest(),
         "training_seed": 42 if digest.hexdigest() == "3732458e0391ce32c1d3298f1408d0eeeeefce83ceb51164f40e9c160b2b3241" else None,
         "evaluation_source_snapshot": {
-            str(path): path.read_text() for path in sorted([*Path("scripts/lift/eval").glob("*.py"), *Path("src/mlpj/lift/eval").glob("*.py"), Path("src/mlpj/lift/config.py"), *Path("src/mlpj/common").glob("*.py")])
+            str(path): path.read_text() for path in sorted([*Path("scripts/lift/eval").glob("*.py"), *Path("src/mlpj/lift/eval").glob("*.py"), Path("src/mlpj/lift/config.py"), Path("src/mlpj/lift/object_variants.py"), *Path("src/mlpj/common").glob("*.py")])
         },
         "control_freq": args.settings["eval"]["control_freq"],
         "prediction_horizon": "from checkpoint model_args.num_queries",

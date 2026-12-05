@@ -80,6 +80,7 @@ def main(args=None, runtime=None):
     (output / "config.json").write_text(json.dumps(config, indent=2))
 
     env = None
+    object_spec = None
     diagnostics = None
     environment_started = time.perf_counter()
     try:
@@ -88,6 +89,7 @@ def main(args=None, runtime=None):
                 metadata = json.loads(decode(f.attrs["env_args"]))
                 initial_state = f["states"][episode_id]
                 xml = decode(f.attrs["model_xml"])
+                object_spec = json.loads(decode(f.attrs["object_variant"])) if "object_variant" in f.attrs else None
         else:
             mapping = [
                 json.loads(line)
@@ -209,6 +211,16 @@ def main(args=None, runtime=None):
             raise ValueError("执行长度不能超过checkpoint预测长度")
         metric = FirstLiftMetric(settings["metric_confirmation_steps"], settings["metric_hold_seconds"])
         hold = HoldController(settings["hold_position_gain"], settings["hold_rotation_gain"]) if args.policy == "act_hold" else None
+        geometric_metric = FirstLiftMetric(settings["metric_confirmation_steps"], settings["metric_hold_seconds"]) if object_spec else None
+        geometric_any = False
+        geometric_final = False
+        geometric_streak = geometric_max_streak = 0
+        if object_spec:
+            from mlpj.lift.object_variants import clearance, verify_variant
+            config['object_variant'] = object_spec
+            config['verified_compiled_object'] = verify_variant(env, object_spec)
+            config['geometric_protocol'] = 'lowest point clearance above table >0.02m; original center-height rule/metrics retained'
+            (output/'config.json').write_text(json.dumps(config, indent=2))
         trigger_streak = 0
         hold_start_step = None
         video = args.settings["video"]
@@ -247,6 +259,13 @@ def main(args=None, runtime=None):
                     diagnostics.step(step, action_source, action, diagnostic_before, diagnostics.snapshot(obs))
                 success = bool(env._check_success())
                 metric.update(success)
+                if geometric_metric is not None:
+                    bottom_clearance = clearance(env, object_spec)
+                    geometric_final = bottom_clearance > object_spec['geometric_clearance_m']
+                    geometric_any |= geometric_final
+                    geometric_streak = geometric_streak+1 if geometric_final else 0
+                    geometric_max_streak = max(geometric_max_streak, geometric_streak)
+                    geometric_metric.update(geometric_final)
                 trigger_height = env.model.mujoco_arena.table_offset[2] + settings["hold_trigger_height"]
                 trigger_streak = trigger_streak + 1 if obs["cube_pos"][2] > trigger_height else 0
                 if hold is not None and hold_start_step is None and trigger_streak >= settings["hold_trigger_steps"]:
@@ -305,6 +324,9 @@ def main(args=None, runtime=None):
                 ):
                     for axis, value in zip("xyz", position):
                         row[f"{label}_{axis}"] = float(value)
+                if object_spec:
+                    row['object_bottom_clearance'] = bottom_clearance
+                    row['geometric_success'] = int(geometric_final)
                 trace.append(row)
 
                 if step % 5 == 0:
@@ -378,6 +400,11 @@ def main(args=None, runtime=None):
             "first_negative_gripper_command_after_peak": negative_after_peak,
 
         }
+        if geometric_metric is not None:
+            result['object_variant'] = object_spec
+            result['geometric_metrics'] = dict(geometric_metric.result(), success_any=bool(geometric_any),
+                                               success_final=bool(geometric_final),
+                                               stable_native_success_10_steps=geometric_max_streak >= 10)
         (output / "result.json").write_text(json.dumps(result, indent=2))
         print(json.dumps(result, indent=2))
         if frames:

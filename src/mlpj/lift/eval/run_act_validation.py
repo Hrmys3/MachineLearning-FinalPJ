@@ -45,6 +45,15 @@ def write_metrics(root, settings, statuses, results, n):
     metrics['lift_latency'] = {field: lift_step_summary(results, field, n, settings['control_freq'])
                                for field in ['first_success_step', 'first_lift_step',
                                              'first_lift_confirmation_step']}
+    geometric = [r['geometric_metrics'] for r in results if 'geometric_metrics' in r]
+    if geometric:
+        gc = {field: sum(bool(r[field]) for r in geometric) for field in fields}
+        metrics['geometric_metrics'] = dict(protocol='lowest point > table+0.02m', counts=gc,
+            rates={k:v/n for k,v in gc.items()}, completed=len(geometric),
+            hold_status_counts={state:sum(r['first_lift_hold_status']==state for r in geometric)
+                for state in ['success','height_condition_lost','insufficient_window','no_confirmed_lift']},
+            lift_latency={field:lift_step_summary(geometric,field,n,settings['control_freq'])
+                for field in ['first_lift_step','first_lift_confirmation_step']})
     (root/'metrics.json').write_text(json.dumps(metrics, indent=2))
     (root/'process_status.json').write_text(json.dumps(sorted(statuses, key=lambda s: s['episode_id']), indent=2))
 
