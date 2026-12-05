@@ -72,10 +72,20 @@ def main(args):
     started = time.perf_counter()
     try:
         frozen = yaml.safe_load((args.checkpoint_dir / 'parameters.yaml').read_text())
-        offline = json.loads((ROOT / 'outputs/pusht/fixed92_recipe/offline.json').read_text())
+        offline = json.loads(args.offline_report.read_text())
         if args.checkpoint != 'last' or frozen['scope'] != 'single demonstration fit':
             raise ValueError('expected final fixed92 policy')
-        if digest(args.checkpoint_dir / 'dataset_stats.pkl') != '9845074db7e9c4330b7f6b6e099ef873c7f82cf55b055fed7b93551e0b0f96b9':
+        metadata = offline.get('metadata')
+        if metadata:
+            if metadata['parameters_sha256'] != digest(args.checkpoint_dir / 'parameters.yaml'):
+                raise ValueError('configuration differs from offline analysis')
+            stats_hash = metadata['stats_sha256']
+        else:
+            # Original fixed92 absolute-action report predates metadata.
+            if frozen.get('action_representation', 'absolute') != 'absolute':
+                raise ValueError('residual policy requires a matching offline report')
+            stats_hash = '9845074db7e9c4330b7f6b6e099ef873c7f82cf55b055fed7b93551e0b0f96b9'
+        if digest(args.checkpoint_dir / 'dataset_stats.pkl') != stats_hash:
             raise ValueError('stats differ from offline analysis')
         training_result = {'ok': bool(offline['last']['rows']), 'checkpoint_sha256': offline['last']['sha256']}
         # 上游ACT内部固定读取policy_last.ckpt；用本次输出内的链接绑定实际选中的权重。
@@ -231,6 +241,7 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--offline-report', type=Path, default=ROOT/'outputs/pusht/fixed92_recipe/offline.json')
     parser.add_argument('--checkpoint-dir', type=Path, required=True)
     parser.add_argument('--checkpoint', choices=('best', 'last'), default='last',
                         help='select training checkpoint; last preserves diagnostic runs')
