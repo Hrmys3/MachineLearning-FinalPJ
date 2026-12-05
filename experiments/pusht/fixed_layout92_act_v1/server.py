@@ -1,6 +1,7 @@
 """仅监听本机回环地址的真实ACT有界回合诊断服务。"""
 import argparse
 import asyncio
+from collections import deque
 import hashlib
 import json
 import os
@@ -50,6 +51,8 @@ def main(args):
         raise ValueError('invalid authorized GPU usage limits')
     if not 1 <= args.max_actions <= (600 if args.evaluation else 51):
         raise ValueError('invalid max-actions')
+    if args.overlap_targets and not args.fuse_residual_dir:
+        raise ValueError('overlap requires the per-step fusion policy')
     args.output = args.output.resolve()
     args.checkpoint_dir = args.checkpoint_dir.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
@@ -124,6 +127,10 @@ def main(args):
             if artifacts != scan['models']:
                 raise ValueError('fusion policies differ from offline scan')
             protocol['fusion'] = dict(absolute_weight=args.absolute_weight, artifacts=artifacts, residual_dir=str(residual_dir))
+        overlap_weights = (0.6, 0.3, 0.1)
+        if args.overlap_targets:
+            protocol['target_overlap_weights_newest_first'] = overlap_weights
+        chunks = deque(maxlen=len(overlap_weights))
         protocol['checkpoint_verification'] = 'fixed92 offline strict reload and inference'
         (args.output / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
         shutil.copy2(__file__, args.output / 'server_source.py')
@@ -177,6 +184,7 @@ def main(args):
         class RecordedPolicy:
             def reset(self):
                 result['resets'] += 1
+                chunks.clear()
                 model.reset()
                 if residual_model is not None:
                     residual_model.reset()
@@ -233,6 +241,21 @@ def main(args):
                     if not np.isfinite(combined).all():
                         raise ValueError('non-finite fusion action')
                     components = dict(absolute=packed.tolist(), residual_absolute=residual_target.tolist())
+                    if args.overlap_targets:
+                        # Decode each prediction using the state at the time it was made.
+                        def decode_prefix(policy):
+                            raw = policy.all_actions[0, :len(overlap_weights)].detach().cpu().numpy()
+                            return raw * policy.stats['action_std'] + policy.stats['action_mean']
+
+                        chunk = alpha * decode_prefix(model.model) + (1-alpha) * (
+                            decode_prefix(residual_model.model) + anchor)
+                        np.testing.assert_allclose(chunk[0], combined, atol=1e-6, rtol=0)
+                        chunks.appendleft(chunk)
+                        aligned = [past[age] for age, past in enumerate(chunks)]
+                        combined = np.average(aligned, axis=0, weights=overlap_weights[:len(chunks)]).astype(np.float32)
+                        if not np.isfinite(combined).all():
+                            raise ValueError('non-finite overlap target')
+                        components['fused_chunk_prefix'] = chunk.tolist()
                     keys = ('left_arm_joint_state','left_ee_joint_state','right_arm_joint_state','right_ee_joint_state')
                     actions = [dict(zip(keys, np.split(combined, [6,7,13])))]
                     result['actions'] = [{k: v.tolist() for k,v in actions[0].items()}]
@@ -282,6 +305,7 @@ def main(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fuse-residual-dir', type=Path, help='blend the absolute and residual policies')
+    parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
     parser.add_argument('--offline-report', type=Path, default=ROOT/'outputs/pusht/fixed92_recipe/offline.json')
     parser.add_argument('--checkpoint-dir', type=Path, required=True)
