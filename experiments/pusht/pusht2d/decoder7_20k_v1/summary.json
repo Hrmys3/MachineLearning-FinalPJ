@@ -1,0 +1,779 @@
+{
+  "status": "complete",
+  "protocol": {
+    "status": "frozen_before_training",
+    "variable": "n_decoder_layers:1->7",
+    "training_config": "configs/pusht/pusht2d/decoder7_20k_v1.json",
+    "baseline": "outputs/pusht/pusht2d/train/baseline20k_v1",
+    "output": "outputs/pusht/pusht2d/train/decoder7_20k_v1",
+    "updates": 20000,
+    "seed": 1001,
+    "batch_size": 64,
+    "evaluation_seeds": [
+      800000,
+      800001,
+      800002,
+      800003,
+      800004,
+      800005,
+      800006,
+      800007,
+      800008,
+      800009
+    ],
+    "checkpoints_to_evaluate": [
+      "best.pt",
+      "last.pt"
+    ],
+    "selection": "same fixed offline validation metric as baseline; report best and last separately, no cherry-picked combination",
+    "unchanged": [
+      "train166/validation20/heldout20",
+      "training RGB statistics",
+      "ImageNet backbone initialization",
+      "lr1e-5",
+      "KL10",
+      "chunk100/execute16",
+      "deterministic FP32",
+      "300-step native environment",
+      "all other architecture settings"
+    ],
+    "limits": [
+      "single training seed",
+      "10 development initial states, already used",
+      "same seed does not imply identical common random parameter initialization after architecture changes"
+    ]
+  },
+  "capacity": {
+    "status": "passed",
+    "only_architecture_difference": "n_decoder_layers:1->7",
+    "batch_size": 64,
+    "forward_calls": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "layer_gradient_norms": [
+      11.583724975585938,
+      0.6729264855384827,
+      0.8681743741035461,
+      1.0147887468338013,
+      1.1978225708007812,
+      1.4577264785766602,
+      1.7622952461242676
+    ],
+    "total_gradient_norm": 985.274658203125,
+    "loss": 66.0121841430664,
+    "metrics": {
+      "l1_loss": 0.476534366607666,
+      "kld_loss": 6.55356502532959
+    },
+    "step_elapsed_s": 0.6671662081498653,
+    "peak_allocated_mib": 5022.7529296875,
+    "peak_reserved_mib": 5268.0,
+    "trainable_parameters": 83897986,
+    "diagnostic_optimizer_updates": 1,
+    "diagnostic_weights_not_reused": true
+  },
+  "baseline_training": {
+    "updates": 20000,
+    "start_update": 0,
+    "planned_updates": 20000,
+    "training_complete": true,
+    "last_sha256": "96f5a95658405b6329742506684b41f1f62a6c9a932556dd08069d787f71332b",
+    "elapsed_s": 1967.9986622019205,
+    "peak_allocated_mib": 2886.5166015625,
+    "initial_validation": {
+      "prior_valid_l1": 0.8778807562248425,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "final_validation": {
+      "prior_valid_l1": 0.5464212833455652,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "best": {
+      "best_prior_valid_l1": 0.514771474264426
+    },
+    "scope": "formal_baseline_20k"
+  },
+  "decoder7_training": {
+    "updates": 20000,
+    "start_update": 0,
+    "planned_updates": 20000,
+    "training_complete": true,
+    "last_sha256": "e274626b02f8779811f4894c18753ec1bdbeedb1104832c3dc56c15c541c4ce4",
+    "elapsed_s": 3192.493438359117,
+    "peak_allocated_mib": 5667.560546875,
+    "initial_validation": {
+      "prior_valid_l1": 0.8657063311113364,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "final_validation": {
+      "prior_valid_l1": 0.5349442229927239,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "best": {
+      "best_prior_valid_l1": 0.49309602056728646
+    },
+    "scope": "decoder7_single_variable_20k"
+  },
+  "sample_sequences_identical": true,
+  "validation_positions_identical": true,
+  "data_hashes_identical": true,
+  "architecture_only_difference": "n_decoder_layers 1 -> 7",
+  "checkpoints": {
+    "best": {
+      "update": 2000,
+      "sha256": "ec6989ba3e3345064201874fdced0db224da266e62f9819b2e68acdb79681a55"
+    },
+    "last": {
+      "update": 20000,
+      "sha256": "e274626b02f8779811f4894c18753ec1bdbeedb1104832c3dc56c15c541c4ce4"
+    }
+  },
+  "evaluation": {
+    "best": {
+      "baseline": {
+        "successes": 0,
+        "episodes": 10,
+        "exceptions": 0,
+        "mean_max_coverage": 0.2755674967802933,
+        "mean_final_coverage": 0.09268150247380444,
+        "clipped_actions": 11,
+        "wilson95": [
+          0,
+          0.2775327998628892
+        ]
+      },
+      "decoder7": {
+        "successes": 0,
+        "episodes": 10,
+        "exceptions": 0,
+        "mean_max_coverage": 0.32978280139781685,
+        "mean_final_coverage": 0.11749871573354645,
+        "clipped_actions": 0,
+        "wilson95": [
+          0,
+          0.2775327998628892
+        ]
+      },
+      "paired": [
+        {
+          "seed": 800000,
+          "baseline": {
+            "seed": 800000,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.22815507569939356,
+            "max_coverage": 0.22815507569939356,
+            "elapsed_s": 1.692723702872172,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800000,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.2607960245811594,
+            "max_coverage": 0.2607960245811594,
+            "elapsed_s": 1.9312021709047258,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800001,
+          "baseline": {
+            "seed": 800001,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.10957533149719878,
+            "elapsed_s": 1.2700196700170636,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800001,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.10957533149719878,
+            "elapsed_s": 1.498634509043768,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800002,
+          "baseline": {
+            "seed": 800002,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.36355115267373855,
+            "elapsed_s": 1.2682072829920799,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800002,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.5011686069433603,
+            "elapsed_s": 1.4752159661147743,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800003,
+          "baseline": {
+            "seed": 800003,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.07730567025298951,
+            "max_coverage": 0.07730567025298951,
+            "elapsed_s": 1.2775461040437222,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800003,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.06160120239265274,
+            "max_coverage": 0.06160120239265274,
+            "elapsed_s": 1.5046766549348831,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800004,
+          "baseline": {
+            "seed": 800004,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 3,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.217737636416497,
+            "max_coverage": 0.217737636416497,
+            "elapsed_s": 1.2306047610472888,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800004,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.5672390459028895,
+            "elapsed_s": 1.4663397520780563,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800005,
+          "baseline": {
+            "seed": 800005,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.0,
+            "elapsed_s": 1.2660805978812277,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800005,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.7218004954206748,
+            "max_coverage": 0.7218004954206748,
+            "elapsed_s": 1.4813263260293752,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800006,
+          "baseline": {
+            "seed": 800006,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.005408866270587619,
+            "max_coverage": 0.018827581142013786,
+            "elapsed_s": 1.2418199258390814,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800006,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.0,
+            "elapsed_s": 1.444479902042076,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800007,
+          "baseline": {
+            "seed": 800007,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.3982077760985767,
+            "max_coverage": 0.877952052834791,
+            "elapsed_s": 1.25540587794967,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800007,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.1307894349409775,
+            "max_coverage": 0.6440025848572778,
+            "elapsed_s": 1.4777680800762028,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800008,
+          "baseline": {
+            "seed": 800008,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.8625704672863106,
+            "elapsed_s": 1.2536705730017275,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800008,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.43164472238295526,
+            "elapsed_s": 1.476109554991126,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800009,
+          "baseline": {
+            "seed": 800009,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 8,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.0,
+            "elapsed_s": 1.2058663161005825,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800009,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.0,
+            "elapsed_s": 1.4745521119330078,
+            "reason": "timeout"
+          }
+        }
+      ]
+    },
+    "last": {
+      "baseline": {
+        "successes": 1,
+        "episodes": 10,
+        "exceptions": 0,
+        "mean_max_coverage": 0.3677010949889673,
+        "mean_final_coverage": 0.22474091667673654,
+        "clipped_actions": 16,
+        "wilson95": [
+          0.017876213095072896,
+          0.4041500267952385
+        ]
+      },
+      "decoder7": {
+        "successes": 3,
+        "episodes": 10,
+        "exceptions": 0,
+        "mean_max_coverage": 0.5754411083849378,
+        "mean_final_coverage": 0.4152056431739629,
+        "clipped_actions": 2,
+        "wilson95": [
+          0.10779126740630099,
+          0.6032218525388546
+        ]
+      },
+      "paired": [
+        {
+          "seed": 800000,
+          "baseline": {
+            "seed": 800000,
+            "success": true,
+            "error": null,
+            "steps": 146,
+            "clipped_actions": 3,
+            "terminated": true,
+            "truncated": false,
+            "final_coverage": 0.9652821997595182,
+            "max_coverage": 0.9652821997595182,
+            "elapsed_s": 0.9686352179851383,
+            "reason": "success"
+          },
+          "decoder7": {
+            "seed": 800000,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.40259739942888045,
+            "max_coverage": 0.8905894411310817,
+            "elapsed_s": 1.8412587030325085,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800001,
+          "baseline": {
+            "seed": 800001,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.10957533149719878,
+            "elapsed_s": 1.263113722903654,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800001,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.8362840009306467,
+            "max_coverage": 0.8409927440162478,
+            "elapsed_s": 1.4927255969960243,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800002,
+          "baseline": {
+            "seed": 800002,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.011542311750519464,
+            "max_coverage": 0.3632555603766544,
+            "elapsed_s": 1.2385821170173585,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800002,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.12947935772745672,
+            "elapsed_s": 1.4774849070236087,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800003,
+          "baseline": {
+            "seed": 800003,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.5967328939754173,
+            "elapsed_s": 1.2951794769614935,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800003,
+            "success": true,
+            "error": null,
+            "steps": 188,
+            "clipped_actions": 0,
+            "terminated": true,
+            "truncated": false,
+            "final_coverage": 0.973331337571306,
+            "max_coverage": 0.973331337571306,
+            "elapsed_s": 0.9400193721521646,
+            "reason": "success"
+          }
+        },
+        {
+          "seed": 800004,
+          "baseline": {
+            "seed": 800004,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 5,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.01054894336608746,
+            "max_coverage": 0.01054894336608746,
+            "elapsed_s": 1.2269896999932826,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800004,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 2,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.47999597861676135,
+            "elapsed_s": 1.4746963561046869,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800005,
+          "baseline": {
+            "seed": 800005,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.0,
+            "elapsed_s": 1.2623507119715214,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800005,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.0,
+            "elapsed_s": 1.4693492050282657,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800006,
+          "baseline": {
+            "seed": 800006,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.2673164909298362,
+            "max_coverage": 0.5420045204710346,
+            "elapsed_s": 1.313798770075664,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800006,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.5001785309777286,
+            "elapsed_s": 1.5093580388929695,
+            "reason": "timeout"
+          }
+        },
+        {
+          "seed": 800007,
+          "baseline": {
+            "seed": 800007,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.016150157245534185,
+            "elapsed_s": 1.3398863470647484,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800007,
+            "success": true,
+            "error": null,
+            "steps": 123,
+            "clipped_actions": 0,
+            "terminated": true,
+            "truncated": false,
+            "final_coverage": 0.9563464120316418,
+            "max_coverage": 0.9563464120316418,
+            "elapsed_s": 0.6226327838376164,
+            "reason": "success"
+          }
+        },
+        {
+          "seed": 800008,
+          "baseline": {
+            "seed": 800008,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.5942589310999967,
+            "max_coverage": 0.6293352521809646,
+            "elapsed_s": 1.2659804010763764,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800008,
+            "success": true,
+            "error": null,
+            "steps": 222,
+            "clipped_actions": 0,
+            "terminated": true,
+            "truncated": false,
+            "final_coverage": 0.9834972817771539,
+            "max_coverage": 0.9834972817771539,
+            "elapsed_s": 1.1154002230614424,
+            "reason": "success"
+          }
+        },
+        {
+          "seed": 800009,
+          "baseline": {
+            "seed": 800009,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 8,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.3984602898614073,
+            "max_coverage": 0.44412609101726314,
+            "elapsed_s": 1.3765191631391644,
+            "reason": "timeout"
+          },
+          "decoder7": {
+            "seed": 800009,
+            "success": false,
+            "error": null,
+            "steps": 300,
+            "clipped_actions": 0,
+            "terminated": false,
+            "truncated": true,
+            "final_coverage": 0.0,
+            "max_coverage": 0.0,
+            "elapsed_s": 1.487241372000426,
+            "reason": "timeout"
+          }
+        }
+      ]
+    }
+  }
+}

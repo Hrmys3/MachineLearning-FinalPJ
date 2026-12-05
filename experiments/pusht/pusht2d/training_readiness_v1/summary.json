@@ -1,0 +1,172 @@
+{
+  "status": "passed",
+  "source_commit": "b271475a443d60b8390fe27aaa47719831e0b0a8",
+  "working_tree": "uncommitted task implementation",
+  "readiness": {
+    "status": "passed",
+    "reader_parity_checks": 8,
+    "capacity": {
+      "batch_size": 64,
+      "metrics": {
+        "loss": 65.34456634521484,
+        "l1_loss": 0.48130491375923157,
+        "kld_loss": 6.486325740814209,
+        "gradient_norm": 981.558837890625,
+        "valid_fraction": 0.6035937070846558
+      },
+      "elapsed_s": 0.6054144320078194,
+      "peak_allocated_mib": 2484.85107421875,
+      "peak_reserved_mib": 2638.0
+    },
+    "overfit": {
+      "updates": 100,
+      "positions": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          10
+        ],
+        [
+          0,
+          20
+        ],
+        [
+          0,
+          30
+        ]
+      ],
+      "before": {
+        "prior_valid_l1": 0.8131413269042969,
+        "valid_elements": 800,
+        "positions": 4
+      },
+      "after": {
+        "prior_valid_l1": 0.4991329574584961,
+        "valid_elements": 800,
+        "positions": 4
+      },
+      "passed": true
+    },
+    "resume": {
+      "continuous_updates": 4,
+      "split_updates": [
+        2,
+        2
+      ],
+      "batch_size": 4,
+      "parameter_max_abs_diff": 0.0,
+      "losses_samples_optimizer_rng_equal": true,
+      "reloaded_prediction_equal": true,
+      "queue_execution_steps": 16,
+      "checkpoint_sha256": "86fbf190250c46b1cae210f0f1f1fa4a306bc6bd174a05751a2807530af54e5a"
+    },
+    "environment_boundaries": {
+      "physical_goal_setup_coverage": 1.0,
+      "strict_threshold_mock_passed": true,
+      "native_timeout_step": 300,
+      "not_policy_success": true
+    },
+    "elapsed_s": 22.459626397117972
+  },
+  "training_part1": {
+    "updates": 100,
+    "start_update": 0,
+    "planned_updates": 200,
+    "training_complete": false,
+    "last_sha256": "6d5e1f97f2e66d8e3279b5f544d491ac8acadfd24a3d20cba22566d10338282e",
+    "elapsed_s": 21.23214376810938,
+    "peak_allocated_mib": 2886.5166015625,
+    "initial_validation": {
+      "prior_valid_l1": 0.8778807562248425,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "final_validation": {
+      "prior_valid_l1": 0.6265594654338804,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "best": {
+      "best_prior_valid_l1": 0.6265594654338804
+    },
+    "scope": "diagnostic_200_updates_not_formal_baseline"
+  },
+  "training_part2": {
+    "updates": 200,
+    "start_update": 100,
+    "planned_updates": 200,
+    "training_complete": true,
+    "last_sha256": "996a12c144174151fb8a553a1b6d2ae896df22f539d609f3922940ba95c211df",
+    "elapsed_s": 21.264920187182724,
+    "peak_allocated_mib": 2880.1533203125,
+    "initial_validation": {
+      "prior_valid_l1": 0.6265594654338804,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "final_validation": {
+      "prior_valid_l1": 0.5933639465963942,
+      "valid_elements": 6568,
+      "positions": 60
+    },
+    "best": {
+      "best_prior_valid_l1": 0.5933639465963942,
+      "inherited_best_source": "outputs/pusht/pusht2d/train/diagnostic200_part1_v1/best.pt"
+    },
+    "scope": "diagnostic_200_updates_not_formal_baseline"
+  },
+  "evaluation": {
+    "scope": "diagnostic development episodes, not final test",
+    "planned_episodes": 2,
+    "completed_episodes": 2,
+    "successes": 0,
+    "exceptions": 0,
+    "episodes": [
+      {
+        "seed": 800000,
+        "success": false,
+        "error": null,
+        "steps": 300,
+        "clipped_actions": 0,
+        "terminated": false,
+        "truncated": true,
+        "final_coverage": 0.0,
+        "max_coverage": 0.0,
+        "elapsed_s": 1.628962831106037,
+        "reason": "timeout",
+        "video_frames_verified": 301
+      },
+      {
+        "seed": 800001,
+        "success": false,
+        "error": null,
+        "steps": 300,
+        "clipped_actions": 0,
+        "terminated": false,
+        "truncated": true,
+        "final_coverage": 0.0,
+        "max_coverage": 0.10957533149719878,
+        "elapsed_s": 1.2727717871312052,
+        "reason": "timeout",
+        "video_frames_verified": 301
+      }
+    ]
+  },
+  "checks": {
+    "actual_resume_initial_validation_identical": true,
+    "all200_sample_batches_train_only": true,
+    "continuous_update_numbers": true,
+    "video_frames301_each": true
+  },
+  "formal_baseline_started": false,
+  "heldout_used": false,
+  "failure_history": [
+    {
+      "path": "outputs/pusht/pusht2d/checks/training_v1",
+      "reason": "ACTConfig.from_pretrained rejects saved type field; fixed by PreTrainedConfig.from_pretrained"
+    }
+  ]
+}

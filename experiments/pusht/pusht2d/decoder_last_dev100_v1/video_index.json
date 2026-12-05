@@ -1,0 +1,101 @@
+{
+  "rows": 4,
+  "columns": 5,
+  "fps": 10,
+  "models": {
+    "decoder1": [
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder1/decoder1_800000_800019_4x5.mp4",
+        "sha256": "e2a8e93a6eb0b10309ef5de4e335b2e7bd99898f45ae9af40380434aadb25d70",
+        "first_seed": 800000,
+        "last_seed": 800019,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 2
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder1/decoder1_800020_800039_4x5.mp4",
+        "sha256": "5d3df7fa55e66bf1b5c67c16838020c1d478d86e045e7e4be20438d8a5b41f98",
+        "first_seed": 800020,
+        "last_seed": 800039,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 2
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder1/decoder1_800040_800059_4x5.mp4",
+        "sha256": "0ece789898329ddab04010d77b6b73a2223bb42cac2f603a6252687c9dbf6e82",
+        "first_seed": 800040,
+        "last_seed": 800059,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 1
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder1/decoder1_800060_800079_4x5.mp4",
+        "sha256": "9a0da71cf02790ed154ddd7cc936d5fbf536a1b40bd179ca73bac1b256cf73c6",
+        "first_seed": 800060,
+        "last_seed": 800079,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 1
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder1/decoder1_800080_800099_4x5.mp4",
+        "sha256": "409ead44b09d331dec56517ca87192f426f2dda550270b6c68d5b90717692496",
+        "first_seed": 800080,
+        "last_seed": 800099,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 3
+      }
+    ],
+    "decoder7": [
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder7/decoder7_800000_800019_4x5.mp4",
+        "sha256": "44ecf33bab84b930bc31e0e6192b78a9246befa2c5a2cf5e69c5b662793f023a",
+        "first_seed": 800000,
+        "last_seed": 800019,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 3
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder7/decoder7_800020_800039_4x5.mp4",
+        "sha256": "26d02407da0ca86e94f2828b86439b9a66870b664b09d0e9307d3df46c2251fa",
+        "first_seed": 800020,
+        "last_seed": 800039,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 2
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder7/decoder7_800040_800059_4x5.mp4",
+        "sha256": "0968c9b8024115ccac1d1e3c858c6ba50dfa4913940b82292e99e4a2991c4d1f",
+        "first_seed": 800040,
+        "last_seed": 800059,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 3
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder7/decoder7_800060_800079_4x5.mp4",
+        "sha256": "bd22af47c9ec30520515736151d1fe09cbfa479b69e376ad61a1696e96c91bc2",
+        "first_seed": 800060,
+        "last_seed": 800079,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 1
+      },
+      {
+        "path": "outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1/decoder7/decoder7_800080_800099_4x5.mp4",
+        "sha256": "8cdd1b8d3aeffe7152354ef88ef276011ce209046974165dc1afaef3c0f4bcf3",
+        "first_seed": 800080,
+        "last_seed": 800099,
+        "frames": 301,
+        "duration_s": 30.1,
+        "successes": 3
+      }
+    ]
+  }
+}

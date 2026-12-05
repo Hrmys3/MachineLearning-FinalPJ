@@ -1,10 +1,32 @@
 # Push-T 项目交接
 
+## 2026-12-05：decoder7 last 执行8/16/32步100开发初态对照完成
+
+脚本已先提交b524f50 feat(pusht_2d): add frozen-checkpoint execution horizon evaluation，随后完成8/32步各100轮，16步复用已核验历史结果。固定同一20k末轮权重及800000—800099初态、预测100/10Hz/最多300步/coverage>0.95。8/16/32成功分别15/12/9，异常均0；平均最高覆盖50.31%/59.73%/60.48%，平均最终覆盖38.40%/36.97%/35.37%。达到80%覆盖后末覆盖下降至少20个百分点分别8/35、25/44、18/42。8对16双方成功3、仅8步成功12、仅16步成功9。8步可作为后续候选，但最高覆盖下降且单种子开发成功差仅3轮，不证明稳定优势。
+
+三组300段原视频完整解码，模型/初态/逐轮结果校验通过。新增8/32各5段4行5列合成视频，10fps/30.1秒，提前结束冻结末帧；截图检查通过。新结果位于outputs/pusht/pusht2d/eval/decoder7_last_exec{8,32}_dev100_v1，视频位于visualizations下同名目录；原16步结果和视频保持不变。完整汇总outputs/pusht/pusht2d/analysis/decoder7_execution_horizon_v1，小型报告experiments/pusht/pusht2d/decoder7_execution_horizon_v1。所有本轮进程已退出，未追加训练或使用最终测试初态。结果摘要及本完成记录尚未提交；没有push或发布。
+
 ## 2026-12-05：decoder7执行长度对照入口完成，待100初态评测
 
 新增独立tools入口eval_execution_horizon.py与summarize_execution_horizon.py，保持历史训练签名与配置不变，显式冻结推理执行长度及运行源码。真实图像检查8/16/32预测前缀逐值一致、队列补充正确；16步在800000/800003复评，原始/执行动作逐值一致、覆盖率1e-12容差一致，分别300步失败/188步成功。GPU0为14MiB占用，其中已有进程3MiB图形上下文，无计算进程；新入口显式UUID模式允许<=32MiB图形开销且零利用率，旧守卫不变。语法与diff检查通过。
 
 计划固定decoder7 last SHA256 e274626b02f8779811f4894c18753ec1bdbeedb1104832c3dc56c15c541c4ce4，新增8/32步各100初态，复用历史16步12/100；不修改已有评测。协议和命令见docs/pusht/PUSHT_2D_EXECUTION_HORIZON.md。此记录尚不代表新增100初态评测完成。
+
+## 2026-12-05：decoder1＋ImageNet归一化100开发初态汇总与4×5视频完成
+
+用户已完成decoder1_imagenetnorm_last_dev100_v1评测；本次只核验、汇总和拼接，没有重跑仿真。固定20k末轮SHA256 179814038e2557ebef5eeb901451ba69b5d4f70eedc7a51b3c3c5ba5f40e58e6，同seed800000—800099及原生300步/coverage>0.95协议。完整100回合：成功10、超时90、异常0，Wilson95%区间5.52%—17.44%；平均最高覆盖53.8060%、平均最终覆盖26.7355%，动作边界裁剪142次。
+
+对照原decoder1为9/100、平均最高50.8614%、最终31.2402%；decoder7为12/100、59.7338%、36.9650%。归一化配对双方成功1、仅原统计成功8、仅ImageNet统计成功9、双方失败82。成功仅高1个百分点而末覆盖下降，当前单种子开发结果未显示明确整体改善，不能将微小差异推广为稳定增益。
+
+本轮100段源视频和日志完整核验，按种子升序每20回合、4行×5列生成5段1248×1224、10fps、301帧/30.1秒成片，提前结束冻结末帧并标HELD。输出outputs/pusht/pusht2d/visualizations/decoder1_imagenetnorm_last_dev100_v1，manifest保存来源/校验值与位置映射，截图视觉检查通过。三组完整摘要及本轮视频索引experiments/pusht/pusht2d/decoder1_imagenetnorm_dev100_v1；分析源码outputs/pusht/pusht2d/analysis/imagenetnorm_dev100_v1/summarize.py。未使用最终500初态，未追加训练、commit/push/发布。
+
+## 2026-12-05：decoder1＋ImageNet归一化20k完成，离线未见改善，待闭环评测
+
+用户自行启动的decoder1_imagenetnorm_20k_v1已正常完成20,000更新，耗时1901.892秒（31.70分钟），峰值allocated2886.52MiB。日志更新连续，损失/梯度及best/last全部参数有限；与1层原基线的完整采样顺序和60个验证位置一致，当前源码与冻结签名一致。
+
+ImageNet归一化best在2500更新，先验有效L1=0.5149168（原基线0.5147715）；last为0.5592739（原基线0.5464213，约高2.35%）。末1000更新训练L1均值0.0660540，原基线0.0660713。离线未显示归一化收益，不能据此推断闭环成功率；优先固定last跑同100开发初态800000—800099，与原基线9/100对照。best SHA256 bab836fba67eb8538a1ef0217215c9db2b33d4e2ad4861def125354d3634d662，last SHA256 179814038e2557ebef5eeb901451ba69b5d4f70eedc7a51b3c3c5ba5f40e58e6。
+
+分析源码、摘要及对照曲线保存在outputs/pusht/pusht2d/analysis/decoder1_imagenetnorm_20k_v1。本次按用户请求仅分析并提供评测命令，没有启动评测、追加训练或commit/push/发布。
 
 ## 2026-12-05：decoder1＋ImageNet归一化准备及真实数据检查完成，未训练
 
@@ -13,6 +35,60 @@
 专项入口scripts/pusht/checks/pusht2d/imagenet_norm/check_normalization.py：真实train batch64（含末帧padding）前向/反向及推理通过；输入RGB/255一次，ResNet入口hook实测与一次ImageNet归一化逐值一致；状态/动作归一化保持原统计，动作反归一化通过。100项骨干权重/缓冲区与本地ImageNet权重逐值相同；相同种子下新旧全部核心网络初值一致。损失66.00311279、所有可训练参数梯度有限，预测[2,100,2]、动作[2,2]，检查峰值allocated2511.40MiB。优化器更新0，不复用检查模型启动训练。
 
 完整证据outputs/pusht/pusht2d/checks/decoder1_imagenetnorm_v1；小型摘要experiments/pusht/pusht2d/decoder1_imagenetnorm_20k_v1/preflight.json。新检查放独立子目录并单独归档源码，不改变旧训练/评测签名；两组历史checkpoint的来源文件哈希复核保持一致。未运行20k新训练、未评测新模型；本次未暂存、commit/push/发布。该目录另准备仅含本节的handoff.patch，供用户选择性暂存，避免混入其他历史交接改动。
+
+## 2026-12-05：固定decoder1/decoder7末轮权重，100开发初态配对评测及4×5视频完成
+
+按用户授权固定1层last SHA256 96f5a95658405b6329742506684b41f1f62a6c9a932556dd08069d787f71332b和7层last SHA256 e274626b02f8779811f4894c18753ec1bdbeedb1104832c3dc56c15c541c4ce4，均为20k更新；评测前冻结experiments/pusht/pusht2d/decoder_last_dev100_v1/protocol.json。两组均重新完整评测seed800000—800099，共200回合，未混用此前10回合结果。预测100/执行16、10Hz、300步、coverage>0.95及边界裁剪协议一致。
+
+decoder1成功9/100、91超时、0异常，平均最高/末覆盖50.8614%/31.2402%；decoder7成功12/100、88超时、0异常，平均最高/末覆盖59.7338%/36.9650%。成功率Wilson95%区间分别4.81%—16.23%、7.00%—19.81%；配对双方成功0、仅1层成功9、仅7层成功12、双方失败79。7层在本开发集高3个百分点，但不能从单训练种子证明稳定优势。边界裁剪1层387次、7层7次，全部原始/执行动作留存。前10回合成功/步数/裁剪复评一致，1层覆盖逐值相同，7层最大差3.33e-16（按1e-12容差通过），不声称跨次逐位完全一致。
+
+逐回合结果及原始视频在outputs/pusht/pusht2d/eval/{decoder1,decoder7}_last_dev100_v1。新增scripts/pusht/tools/pusht2d/make_rollout_mosaics.py，每模型按种子升序每20回合一组、从左到右再从上到下排4行×5列，共10段1248×1224、10fps、301帧/30.1秒视频，早结束回合冻结末帧并标HELD。源视频/日志/成片均完整核验，截图视觉检查通过，无裁剪画面或加速。成片outputs/pusht/pusht2d/visualizations/decoder_last_dev100_v1，索引video_index.json；各模型manifest.json保留200源视频哈希与位置映射，render_source.py保存生成源码。
+
+小型汇总、复评检查和视频索引在experiments/pusht/pusht2d/decoder_last_dev100_v1；未使用最终500初态、未追加训练。脚本语法、git diff --check与视频解码检查通过；本次评测与拼接进程均已正常退出，未commit/push/发布。
+
+## 2026-12-05：7层20k实验完成，同10开发初态last成功3/10
+
+decoder7_20k_v1训练完整20,000更新，耗时3192.493秒（53.21分钟）、峰值allocated5667.56MiB；1层基线为1967.999秒（32.80分钟）、2886.52MiB。逐条核验两次20k训练全部采样位置完全一致，数据文件哈希和60个验证位置一致，模型配置唯一差异为解码器1→7；7层各层此前已验收有效梯度。保留训练图像统计与lr1e-5，未改成作者ImageNet归一化或2e-5学习率。
+
+7层best为第2000更新，验证L1=0.493096，SHA256 ec6989ba3e3345064201874fdced0db224da266e62f9819b2e68acdb79681a55；last第20,000更新，验证L1=0.534944，SHA256 e274626b02f8779811f4894c18753ec1bdbeedb1104832c3dc56c15c541c4ce4。按训练前协议分别评测同seed800000—800009，预测100/执行16、10Hz/300步、coverage>0.95不变。best为0/10成功、10超时、0异常；last为3/10成功、7超时、0异常。last成功800003/800007/800008（第188/123/222步），1层成功的800000在7层中失败，不是逐初态一致提升。7层last Wilson95%区间10.78%—60.32%，仅单训练种子和10个已使用开发初态，不构成稳定泛化提升证明。
+
+配对统计：1层/7层best平均最高覆盖27.56%/32.98%、平均末覆盖9.27%/11.75%；last平均最高覆盖36.77%/57.54%、平均末覆盖22.47%/41.52%，成功率1/10对3/10。7层best无边界裁剪、last共2次。两个权重的20回合日志与完整视频全部核验，3个成功回合另保留完整10fps GIF，不将精选视频代替总体结果。
+
+完整评测outputs/pusht/pusht2d/eval/decoder7_20k_{best,last}_dev10_v1，训练对比曲线outputs/pusht/pusht2d/train/decoder7_20k_v1/comparison_curves.png；小型配对报告experiments/pusht/pusht2d/decoder7_20k_v1/summary.json。当前证据支持继续检验7层收益，但离线best与闭环成绩仍不一致；若扩评，应固定两组last在相同开发初态对照。未扩至100或使用最终500初态，未追加训练；未commit/push/发布。
+
+## 2026-12-04：7层解码器单变量20k实验已启动
+
+用户授权只检验7层收益。冻结configs/pusht/pusht2d/act_dec7_v1/config.json及decoder7_20k_v1.json，模型唯一配置差异为n_decoder_layers从1改7；保留train166、训练图像统计（未改ImageNet归一化）、ImageNet骨干初始化、seed1001、batch64、lr1e-5、KL10、预测100/执行16及20k预算。协议experiments/pusht/pusht2d/decoder7_20k_v1/protocol.json，在训练前固定best/last分别评测同10个开发初态800000—800009。
+
+原生解码器源码返回末层结果；真实batch64诊断7层前向调用均为1、每层梯度有限非零，单次更新峰值allocated5022.75MiB，可保持批量。诊断权重不复用。正式训练outputs/pusht/pusht2d/train/decoder7_20k_v1已启动，初始验证先验有效L1=0.8657063311，实际更新已确认，日志/tmp/pusht2d_decoder7_20k_v1.log；GPU0启动前1MiB/0%，不操作X5训练。当前尚未完成，不能报告7层收益；同种子不意味着改变网络深度后所有公共参数初值逐值相同。未commit/push/发布。
+
+## 2026-12-04：二维last与best同10初态配对评测，last成功1/10
+
+按用户授权评测baseline20k_v1/last.pt（第20,000更新，SHA256 96f5a95658405b6329742506684b41f1f62a6c9a932556dd08069d787f71332b），seed800000—800009及预测100/执行16、10Hz/300步、coverage>0.95与best评测相同。10/10完成，1成功、9超时、0异常；800000第146步成功，末覆盖96.5282%。动作边界裁剪共16次（800000为3、800004为5、800009为8）。best在相同初态0/10成功；离线best不等于闭环best，但10初态不能证明总体显著提升。
+
+完整产物outputs/pusht/pusht2d/eval/baseline20k_last_dev10_v1；成功回合147帧、其余各301帧视频完整核验，逐步日志与汇总一致；成功回合另生成完整10fps GIF，含初始帧共14.7秒。模型哈希与两次协议核对通过。小型配对汇总experiments/pusht/pusht2d/baseline20k_last_dev10_v1/summary.json。未扩到100初态、未用最终测试集、未追加训练；未commit/push/发布。
+
+## 2026-12-04：二维best前10个开发初态评测完成，成功0/10
+
+按用户授权用baseline20k_v1/best.pt（第2500更新，SHA256 512f121403b84e93f62d9d57df41e44b82dc26724ca4dfaae724887aacc01b91）评测固定开发seed800000—800009，预测100/执行16、10Hz、300步、原生coverage>0.95不变。10/10完整完成、0成功、10超时、0异常；Wilson95%区间0—27.75%，仅是当前开发10初态结果。seed800007最大覆盖87.7952%、末39.8208%；800008最大86.2570%、末0。全体均未达到95%阈值；不能把峰值当成功或据此确定失效原因。环境范围裁剪共11个动作，分别来自800004的3次和800009的8次，记录完整。
+
+产物outputs/pusht/pusht2d/eval/baseline20k_best_dev10_v1，全部10段视频逐帧验证301帧、逐步日志300条，最大/末覆盖与摘要一致；checkpoint哈希再次核验通过。小型汇总experiments/pusht/pusht2d/baseline20k_best_dev10_v1/summary.json。本次没有评测last、没有扩到100初态、未使用最终500初态或追加训练；下一步可先检查高覆盖后退化回放与失败动作，再决定同初态对照。未commit/push/发布。
+
+## 2026-12-04：二维20k正式基线完成，离线分析支持进入开发评测
+
+实际产物outputs/pusht/pusht2d/train/baseline20k_v1确认累计20,000更新正常完成，耗时1967.999秒、峰值allocated2886.52MiB。日志连续且损失/梯度有限，128万采样块均来自train；best/last模型张量有限、签名匹配冻结provenance，当前源码与当次文件哈希一致。分析与曲线见outputs/pusht/pusht2d/analysis/baseline20k_v1/{analysis.json,curves.png}。
+
+固定60位置验证先验有效L1：初始0.877881，最佳第2500更新0.514771，末轮0.546421；后期训练masked L1继续下降但验证未改善，提示过拟合或训练/推理差异，不能仅凭不同分母的指标确认原因。最佳权重best.pt的SHA256为512f121403b84e93f62d9d57df41e44b82dc26724ca4dfaae724887aacc01b91；last为96f5a95658405b6329742506684b41f1f62a6c9a932556dd08069d787f71332b。优先评测best，可用相同开发初态对照last；暂不直接追加训练或使用最终500初态。本次仅离线分析，尚未执行正式模型闭环，因此没有20k模型成功率结论。未commit/push/发布。
+
+## 2026-12-04：二维训练前四步验收完成，20k尚未启动
+
+按用户授权完成专属数据适配、完整ACT配置、真实数据诊断与闭环/恢复入口；模型直接使用LeRobot0.3.3原生ACT，缓存仅加载train166/validation20，逐文件哈希与同索引动作/padding验证通过，图像/状态/动作统计仅来自训练集。src/mlpj/pusht/pusht2d及scripts/pusht/{train,eval,checks}/pusht2d持有实现；配置configs/pusht/pusht2d，详见[二维训练入口与验收](docs/pusht/PUSHT_2D_TRAINING.md)。
+
+batch64完整更新通过，容量诊断峰值allocated2484.85MiB，实际短训练含验证峰值2886.52MiB。单批100更新先验有效L1从0.813141降到0.499133；真实batch4连续4更新与2＋2恢复参数最大差0，优化器/随机状态/采样/损失一致，权重重载及16步动作队列通过。原生严格coverage>0.95、300步超时分别验证，目标姿态及mock检查不算策略成功。首次配置反序列化失败保留training_v1，修复基类加载接口后training_v2通过。
+
+实际batch64短训练在diagnostic200_part1_v1先100更新，再由新进程恢复到diagnostic200_part2_v1累计200更新，固定validation首/中/末60位置的先验有效L1为0.877881→0.626559→0.593364；恢复起点验证完全一致，12800采样块均来自train。两个开发种子800000/800001各300步正常超时，0/2成功、0异常、0裁剪；最大覆盖0和0.109575，末覆盖0。完整301帧视频与逐步结果见outputs/pusht/pusht2d/eval/diagnostic200_v1。小型摘要experiments/pusht/pusht2d/training_readiness_v1，代码/依赖/配置快照和checkpoint各自保留。
+
+冻结baseline20k_v1.json，正式基线尚未运行，不能从诊断权重更改预算冒充恢复；后续从ImageNet初始化重新训练。原生训练masked L1仍以完整动作块为分母，另报仅有效元素验证L1；不是任务成功率。未使用heldout/最终500初态，未改X5/GPU3训练。数据边界3项回归、语法、链接与git diff --check检查通过；本次实现未commit/push/发布。
 
 ## 2026-12-04：二维数据版本固定、完整性审计与划分完成
 

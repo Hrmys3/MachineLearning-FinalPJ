@@ -1,0 +1,43 @@
+{
+  "status": "frozen_before_training",
+  "variable": "n_decoder_layers:1->7",
+  "training_config": "configs/pusht/pusht2d/decoder7_20k_v1.json",
+  "baseline": "outputs/pusht/pusht2d/train/baseline20k_v1",
+  "output": "outputs/pusht/pusht2d/train/decoder7_20k_v1",
+  "updates": 20000,
+  "seed": 1001,
+  "batch_size": 64,
+  "evaluation_seeds": [
+    800000,
+    800001,
+    800002,
+    800003,
+    800004,
+    800005,
+    800006,
+    800007,
+    800008,
+    800009
+  ],
+  "checkpoints_to_evaluate": [
+    "best.pt",
+    "last.pt"
+  ],
+  "selection": "same fixed offline validation metric as baseline; report best and last separately, no cherry-picked combination",
+  "unchanged": [
+    "train166/validation20/heldout20",
+    "training RGB statistics",
+    "ImageNet backbone initialization",
+    "lr1e-5",
+    "KL10",
+    "chunk100/execute16",
+    "deterministic FP32",
+    "300-step native environment",
+    "all other architecture settings"
+  ],
+  "limits": [
+    "single training seed",
+    "10 development initial states, already used",
+    "same seed does not imply identical common random parameter initialization after architecture changes"
+  ]
+}

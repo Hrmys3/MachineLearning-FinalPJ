@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "only_architecture_difference": "n_decoder_layers:1->7",
+  "batch_size": 64,
+  "forward_calls": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "layer_gradient_norms": [
+    11.583724975585938,
+    0.6729264855384827,
+    0.8681743741035461,
+    1.0147887468338013,
+    1.1978225708007812,
+    1.4577264785766602,
+    1.7622952461242676
+  ],
+  "total_gradient_norm": 985.274658203125,
+  "loss": 66.0121841430664,
+  "metrics": {
+    "l1_loss": 0.476534366607666,
+    "kld_loss": 6.55356502532959
+  },
+  "step_elapsed_s": 0.6671662081498653,
+  "peak_allocated_mib": 5022.7529296875,
+  "peak_reserved_mib": 5268.0,
+  "trainable_parameters": 83897986,
+  "diagnostic_optimizer_updates": 1,
+  "diagnostic_weights_not_reused": true
+}

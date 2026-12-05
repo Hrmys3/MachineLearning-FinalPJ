@@ -39,7 +39,7 @@
 
 训练统计只包含166条训练示范的20,482个真实帧，不含padding、验证或heldout。状态/动作使用float64总体均值与标准差；RGB以全部训练帧、RGB/255像素计算逐通道统计。结果见实验目录中的 `train_stats.json`。
 
-这些统计尚未接入训练入口。LeRobot读取器仍可加载上游全206条的元数据统计，**正式训练必须显式使用本项目split并替换归一化统计**。原生统计接口需要将JSON值转换为合适的张量与形状；若使用ImageNet图像归一化，也必须在配置中明确，不能默默切换。原始数据目录的元数据未修改。
+审计当时这些统计尚未接入训练入口；后续已由[二维训练入口](PUSHT_2D_TRAINING.md)显式加载并验证。LeRobot上游默认读取器仍可加载全206条的元数据统计，不应绕过项目入口直接套用。原生统计接口需要将JSON值转换为合适的张量与形状；若使用ImageNet图像归一化，也必须在配置中明确，不能默默切换。原始数据目录的元数据未修改。
 
 ## 复核入口与产物
 
@@ -52,4 +52,4 @@ HF_HUB_OFFLINE=1 python scripts/pusht/data/pusht2d/audit_dataset.py --output out
 
 本次最终报告位于 `outputs/pusht/pusht2d/data_audit_v1/final_audit/`，远端核验收据在其上一级；早期审计与标签排查证据保留。小型审计摘要、划分哈希、训练统计和源码哈希见 [实验摘要](../../experiments/pusht/pusht2d/data_audit_v1/summary.json)。完整逐轨迹记录、清单、日志与训练集拼图仅保存在outputs。
 
-下一步是接入划分与统计、真实数据模型诊断及保存重载检查；本次没有优化器更新、正式训练或任务成功率结果。
+本次数据审计没有优化器更新、正式训练或任务成功率结果。后续训练前四步验收已完成，见[训练验收](PUSHT_2D_TRAINING.md)；后续20k实验见[PUSHT_2D_ROADMAP.md](PUSHT_2D_ROADMAP.md)。

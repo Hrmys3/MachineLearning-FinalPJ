@@ -1,0 +1,14 @@
+{
+  "decoder1": {
+    "same_first10_success_steps_and_clips": true,
+    "coverage_max_abs_diff": 0.0,
+    "exact_coverage_match": true,
+    "coverage_tolerance": 1e-12
+  },
+  "decoder7": {
+    "same_first10_success_steps_and_clips": true,
+    "coverage_max_abs_diff": 3.3306690738754696e-16,
+    "exact_coverage_match": false,
+    "coverage_tolerance": 1e-12
+  }
+}
