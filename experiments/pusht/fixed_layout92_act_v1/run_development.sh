@@ -18,7 +18,8 @@ sim_python=${SIM_PYTHON:-python}
 exp=experiments/pusht/fixed_layout92_act_v1
 absolute=outputs/pusht/train/fixed92_fit_v1
 residual=outputs/pusht/train/fixed92_residual_v1
-[[ $layout =~ ^[0-9]$ && -f $head_path && -f "$ROBODOJO_ROOT/Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_${layout}.json" ]]
+[[ $layout =~ ^[0-9]$ || ( $steps == 1000 && $layout =~ ^(3[0-9]|4[0-9]|5[0-4])$ ) ]]
+[[  -f $head_path && -f "$ROBODOJO_ROOT/Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_${layout}.json" ]]
 "$policy_python" -c 'import numpy, torch'
 "$sim_python" -c 'from importlib.util import find_spec; assert find_spec("isaacsim")'
 read -r used util < <(nvidia-smi -i "$gpu" --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits | tr -d ',')

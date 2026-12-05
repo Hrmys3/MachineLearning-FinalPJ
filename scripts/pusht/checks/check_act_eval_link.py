@@ -42,7 +42,7 @@ def main(args):
     extended = evaluation and getattr(args, "verify_layout_file", False) and args.steps == 1000
     if not extended and not 1 <= args.steps <= (600 if evaluation else 51):
         raise ValueError("invalid action budget")
-    if evaluation and layout_id not in range(10):
+    if evaluation and layout_id not in range(10) and not (extended and layout_id in range(30,55)):
         raise ValueError("this entry accepts development layouts 0..9 only")
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=False)

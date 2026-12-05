@@ -21,7 +21,7 @@ def verify(run, official, model):
     client=read(run/'client/result.json')
     sr=read(run/'server/result.json')
     layout=official/f"Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_{cfg['layout']}.json"
-    assert cfg['layout'] in range(10) and cfg['layout_sha256']==digest(layout)
+    assert (cfg['layout'] in range(10) or (cfg.get('extended_diagnostic') and cfg['layout'] in range(30,55))) and cfg['layout_sha256']==digest(layout)
     assert server['local_head']['head_sha256']==digest(model)
     assert cfg['server_protocol_sha256']==digest(run/'server/protocol.json')
     assert sr['ok'] and client['ok'] and client['video_returncode']==0
