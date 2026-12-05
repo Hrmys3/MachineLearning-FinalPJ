@@ -58,6 +58,7 @@ class TipXYLimit:
 
         if self.previous is None:
             pos, rot, _, _ = self.fk(q)
+            self.previous_q = q.copy()
             self.world = wrist @ rot.T
             self.translation = pose[:3] - self.world @ pos
             self.previous = (pose[:3] + wrist @ offset(state['left_ee_joint_state']))[:2]
@@ -73,9 +74,9 @@ class TipXYLimit:
         raw_xy, _ = geometry(raw)
         raw_step = np.linalg.norm(raw_xy - center)
         cmd = raw.astype(np.float32)
-        iterations = 0
+        iterations = attempts = 0
         if raw_step > self.budget:
-            radius = self.budget * 0.99999
+            radius = self.budget * 0.9999
 
             def constraint(x):
                 xy, _ = geometry(x)
@@ -85,19 +86,25 @@ class TipXYLimit:
                 xy, jac = geometry(x)
                 return -(xy-center) @ jac / radius
 
-            fit = minimize(lambda x: 0.5 * np.sum((x-raw)**2), raw, jac=lambda x: x-raw,
-                           method='SLSQP', bounds=self.bounds, constraints=[
-                               dict(type='ineq', fun=constraint, jac=jacobian)],
-                           options=dict(ftol=1e-11, maxiter=100))
-            if not fit.success:
+            for seed in (self.previous_q, raw, q):
+                attempts += 1
+                fit = minimize(lambda x: 0.5 * np.sum((x-raw)**2), seed, jac=lambda x: x-raw,
+                               method='SLSQP', bounds=self.bounds, constraints=[
+                                   dict(type='ineq', fun=constraint, jac=jacobian)],
+                               options=dict(ftol=1e-9, maxiter=150))
+                iterations += int(fit.nit)
+                candidate_xy, _ = geometry(fit.x.astype(np.float32))
+                if fit.success and np.linalg.norm(candidate_xy-center) <= self.budget:
+                    cmd = fit.x.astype(np.float32)
+                    break
+            else:
                 raise RuntimeError(f'left tip projection failed: {fit.message}')
-            cmd = fit.x.astype(np.float32)
-            iterations = int(fit.nit)
         xy, _ = geometry(cmd)
         step = float(np.linalg.norm(xy-center))
         if not np.isfinite(step) or step > self.budget + 1e-7:
             raise ValueError(f'infeasible left tip step {step}')
+        self.previous_q = cmd.copy()
         self.previous = xy
         return dict(action, left_arm_joint_state=cmd), dict(
             previous_xy=center.tolist(), raw_xy=raw_xy.tolist(), sent_xy=xy.tolist(),
-            raw_speed_mps=float(raw_step/self.dt), sent_speed_mps=step/self.dt, iterations=iterations)
+            raw_speed_mps=float(raw_step/self.dt), sent_speed_mps=step/self.dt, iterations=iterations, attempts=attempts)
