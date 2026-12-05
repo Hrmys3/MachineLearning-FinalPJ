@@ -53,6 +53,10 @@ def main(args):
         raise ValueError('invalid max-actions')
     if args.overlap_targets and not args.fuse_residual_dir:
         raise ValueError('overlap requires the per-step fusion policy')
+    if not 0 <= args.correction_scale <= 1:
+        raise ValueError('correction scale must be between zero and one')
+    if args.correction_scale != 1 and not args.correction_head:
+        raise ValueError('correction scale requires --correction-head')
     args.output = args.output.resolve()
     args.checkpoint_dir = args.checkpoint_dir.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
@@ -121,6 +125,7 @@ def main(args):
                     artifact['architecture'] != [512,64,14] or artifact['activation'] != 'ReLU'):
                 raise ValueError('incompatible correction head')
             protocol['correction_head_sha256'] = head_hash
+            protocol['correction_scale'] = args.correction_scale
         residual_model = None
         if args.fuse_residual_dir:
             if representation != 'absolute' or horizon != 1:
@@ -143,6 +148,14 @@ def main(args):
         if args.overlap_targets:
             protocol['target_overlap_weights_newest_first'] = overlap_weights
         chunks = deque(maxlen=len(overlap_weights))
+        limit_targets = args.arm_speed_limit is not None or args.arm_accel_limit is not None
+        if limit_targets:
+            if representation != 'absolute' or horizon != 1 or args.correction_head or args.fuse_residual_dir:
+                raise ValueError('arm target limits require the per-step standalone absolute policy')
+            for cap in (args.arm_speed_limit, args.arm_accel_limit):
+                if cap is not None and not (np.isfinite(cap) and cap > 0):
+                    raise ValueError('arm target limits must be positive finite numbers')
+            protocol['arm_target_limits'] = dict(dt=0.04, speed=args.arm_speed_limit, acceleration=args.arm_accel_limit)
         protocol['checkpoint_verification'] = 'fixed92 offline strict reload and inference'
         (args.output / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
         shutil.copy2(__file__, args.output / 'server_source.py')
@@ -177,10 +190,10 @@ def main(args):
 
             def correct_output(module, inputs, output):
                 correction = head(inputs[0])
-                corrected = output + correction
+                corrected = output + args.correction_scale * correction
                 if not torch.isfinite(corrected).all():
                     raise ValueError('non-finite corrected action')
-                correction_event.update(base_norm=output[0,0].detach().cpu().tolist(),
+                correction_event.update(scale=args.correction_scale, base_norm=output[0,0].detach().cpu().tolist(),
                                         correction_norm=correction[0,0].detach().cpu().tolist())
                 return corrected
 
@@ -210,8 +223,34 @@ def main(args):
         model.model.policy.model.register_forward_pre_hook(on_forward)
 
         class RecordedPolicy:
+            def __init__(self):
+                self.previous_targets = {}
+                self.previous_velocities = {}
+
+            def limit_arm_targets(self, action):
+                sent = dict(action)
+                dt = protocol['arm_target_limits']['dt']
+                for key in ('left_arm_joint_state', 'right_arm_joint_state'):
+                    if key not in self.previous_targets:
+                        self.previous_targets[key] = np.asarray(result['received_state'][key], dtype=float)
+                        self.previous_velocities[key] = np.zeros_like(self.previous_targets[key])
+                    previous = self.previous_targets[key]
+                    velocity = (np.asarray(action[key]) - previous) / dt
+                    if args.arm_speed_limit is not None:
+                        velocity = np.clip(velocity, -args.arm_speed_limit, args.arm_speed_limit)
+                    if args.arm_accel_limit is not None:
+                        dv = args.arm_accel_limit * dt
+                        velocity = np.clip(velocity, self.previous_velocities[key] - dv,
+                                           self.previous_velocities[key] + dv)
+                    self.previous_targets[key] = previous + dt * velocity
+                    self.previous_velocities[key] = velocity
+                    sent[key] = self.previous_targets[key].astype(np.float32)
+                return sent
+
             def reset(self):
                 result['resets'] += 1
+                self.previous_targets.clear()
+                self.previous_velocities.clear()
                 chunks.clear()
                 model.reset()
                 if residual_model is not None:
@@ -287,6 +326,10 @@ def main(args):
                     keys = ('left_arm_joint_state','left_ee_joint_state','right_arm_joint_state','right_ee_joint_state')
                     actions = [dict(zip(keys, np.split(combined, [6,7,13])))]
                     result['actions'] = [{k: v.tolist() for k,v in actions[0].items()}]
+                if limit_targets:
+                    components['raw_action'] = result['actions'][0]
+                    actions = [self.limit_arm_targets(actions[0])]
+                    result['actions'] = [{k: v.tolist() for k,v in actions[0].items()}]
                 result['inference_seconds'] = time.perf_counter() - start
                 row = {'request_index': result['action_requests'], 'model_t_before': t_before,
                        'cached_slot': slot, 'actual_forwards_this_request': fresh,
@@ -337,6 +380,9 @@ if __name__ == '__main__':
     parser.add_argument('--fuse-residual-dir', type=Path, help='blend the absolute and residual policies')
     parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
+    parser.add_argument('--arm-speed-limit', type=float, help='maximum per-joint target speed in rad/s')
+    parser.add_argument('--arm-accel-limit', type=float, help='maximum per-joint target acceleration in rad/s²')
+    parser.add_argument('--correction-scale', type=float, default=1.0, help='fraction of the learned correction to apply (0 to 1)')
     parser.add_argument('--correction-head', type=Path, help='apply a frozen-feature correction before action denormalization')
     parser.add_argument('--offline-report', type=Path, default=ROOT/'outputs/pusht/fixed92_recipe/offline.json')
     parser.add_argument('--checkpoint-dir', type=Path, required=True)
