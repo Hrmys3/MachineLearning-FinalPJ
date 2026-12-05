@@ -144,6 +144,21 @@ def main(args):
             if artifacts != scan['models']:
                 raise ValueError('fusion policies differ from offline scan')
             protocol['fusion'] = dict(absolute_weight=args.absolute_weight, artifacts=artifacts, residual_dir=str(residual_dir))
+        local = None
+        observer = None
+        if args.local_head:
+            from local_head import predict, terminal_xy, vision
+            if not args.overlap_targets or args.absolute_weight != .75:
+                raise ValueError('local head requires fixed 75/25 fusion with overlap')
+            evidence = json.loads((args.local_head.parent/'report.json').read_text())
+            if evidence['models'] != artifacts or evidence['head_sha256'] != digest(args.local_head):
+                raise ValueError('local head binding mismatch')
+            with np.load(args.local_head, allow_pickle=False) as archive:
+                local = dict(archive)
+            if 'retarget_weights' in local:
+                from visual_retarget import VisualRetarget
+                observer = VisualRetarget(local)
+            protocol['local_head'] = evidence
         overlap_weights = (0.6, 0.3, 0.1)
         if args.overlap_targets:
             protocol['target_overlap_weights_newest_first'] = overlap_weights
@@ -264,6 +279,8 @@ def main(args):
 
             def reset(self):
                 result['resets'] += 1
+                if observer is not None:
+                    observer.reset()
                 if tip is not None:
                     tip.reset()
                 self.previous_targets.clear()
@@ -282,6 +299,11 @@ def main(args):
                     cameras[name] = {'shape': list(image.shape), 'dtype': str(image.dtype),
                                      'sha256': hashlib.sha256(image.tobytes()).hexdigest()}
                     arrays[name] = image
+                if local is not None:
+                    self.visual = vision(arrays)
+                    if observer is not None:
+                        self.offset, self.confidence = observer.update(
+                            model.model.t, arrays, obs['state']['left_ee_pose'])
                 result['received_cameras'] = cameras
                 result['received_state'] = {key: np.asarray(value).tolist() for key, value in obs['state'].items()}
                 result['observation_updates'] += 1
@@ -334,6 +356,16 @@ def main(args):
                         chunk = alpha * decode_prefix(model.model) + (1-alpha) * (
                             decode_prefix(residual_model.model) + anchor)
                         np.testing.assert_allclose(chunk[0], combined, atol=1e-6, rtol=0)
+                        if local is not None:
+                            components['base_chunk_prefix'] = chunk.tolist()
+                            offset = None
+                            if observer is not None:
+                                offset = self.offset
+                                components['object_offset'] = offset.tolist()
+                                components['pose_score'] = self.confidence
+                                if 'terminal_maps' in local:
+                                    components['terminal_xy'] = terminal_xy(local, offset).tolist()
+                            chunk, components['active_center'] = predict(local, anchor, chunk, self.visual, t_before, offset)
                         chunks.appendleft(chunk)
                         aligned = [past[age] for age, past in enumerate(chunks)]
                         combined = np.average(aligned, axis=0, weights=overlap_weights[:len(chunks)]).astype(np.float32)
@@ -403,6 +435,7 @@ if __name__ == '__main__':
     parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
     parser.add_argument('--left-tip-xy-speed', type=float, help='left link8 distal face XY target speed in m/s')
+    parser.add_argument('--local-head', type=Path, help='trained observation-conditioned fusion readout')
     parser.add_argument('--arm-speed-limit', type=float, help='maximum per-joint target speed in rad/s')
     parser.add_argument('--arm-accel-limit', type=float, help='maximum per-joint target acceleration in rad/s²')
     parser.add_argument('--correction-scale', type=float, default=1.0, help='fraction of the learned correction to apply (0 to 1)')
