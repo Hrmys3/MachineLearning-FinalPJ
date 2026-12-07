@@ -28,7 +28,7 @@ def main():
         raise RuntimeError("GPU is occupied")
     os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu_uuid
     sys.path[:0] = list(map(str, [POLICY, POLICY / "openpi/src", ROBO]))
-    import cv2
+    from XPolicyLab.utils.process_data import decode_image_bit
     import h5py
     import jax
     import numpy as np
@@ -46,8 +46,7 @@ def main():
             state = {k: f["state"][k+"s"][t] for k in KEYS}
             vision = {}
             for cam in ["cam_head", "cam_left_wrist", "cam_right_wrist"]:
-                image = cv2.imdecode(np.frombuffer(f[f"vision/{cam}/colors"][t], np.uint8), cv2.IMREAD_COLOR)
-                vision[cam] = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+                vision[cam] = decode_image_bit(f[f"vision/{cam}/colors"][t])
             obs = dict(state=state, vision=vision, instruction=f["instruction"].asstr()[()])
             model.update_obs(obs)
             encoded = model.observation_window
