@@ -80,8 +80,15 @@ def main(args):
     if replay is not None:
         protocol.update(action_source="official_hdf5_replay", demo_sha256=replay.sha256, demo_file=replay.path.name, source_frames=replay.length)
     protocol.update(cuda_device=cuda_index, vulkan_device=render_index)
+    pi05 = getattr(args, "pi05_protocol", None)
+    policy_name = "Pi_05" if pi05 else "ACT"
     binding_requested = (evaluation and replay is None) or getattr(args, "checkpoint_dir", None) is not None or getattr(args, "server_protocol", None) is not None
-    if binding_requested:
+    if pi05:
+        pi05_info = json.loads(pi05.read_text())
+        if layout_id not in (5, 3, 2) or pi05_info["policy"] != policy_name or pi05_info["port"] != args.port:
+            raise ValueError("unexpected pi05 rollout binding")
+        protocol.update(policy=pi05_info, execution="full_chunk")
+    elif binding_requested:
         if getattr(args, "checkpoint_dir", None) is None or getattr(args, "server_protocol", None) is None:
             raise ValueError("checkpoint-dir and server-protocol must be supplied together")
         checkpoint_dir = args.checkpoint_dir.resolve()
@@ -145,14 +152,14 @@ def main(args):
         cfgpath = Path(ENV_CONFIG_PATH)
         ev = load_yaml(str(cfgpath / "arx_x5.yml"))
         ev.update(task_name="push_T", num_envs=1, device_id=cuda_index, seed=0,
-                  policy_name="ACT", additional_info="act_eval_link_check", eval_batch=False,
+                  policy_name=policy_name, additional_info="act_eval_link_check", eval_batch=False,
                   physx_monitor_enabled=False)
         cfg = OmegaConf.create({
             **{key: load_yaml(str(cfgpath / key / (ev["config"][key] + ".yml")))
                for key in ("sim", "scene", "robot", "camera")},
             "task_env": load_yaml(str(UPSTREAM / "task/RoboDojo/config/push_T.yml")),
             "eval_cfg": ev,
-            "deploy_cfg": {"policy_name": "ACT", "host": "127.0.0.1", "port": args.port,
+            "deploy_cfg": {"policy_name": policy_name, "host": "127.0.0.1", "port": args.port,
                            "policy_server_url": f"ws://127.0.0.1:{args.port}"},
         })
         cfg.sim.scene.num_envs = 1
@@ -251,6 +258,7 @@ def main(args):
         initial_coverage = target_coverage(initial_t, initial_pad)
         result["coverage_initial"] = initial_coverage
         result["termination_reason"] = "action_budget"
+        pending_actions = []
         for step_index in range(1, args.steps + 1):
             if env.is_episode_end():
                 result["termination_reason"] = "native_episode_end"
@@ -262,11 +270,13 @@ def main(args):
             row["sent_state"] = {key: array(value).tolist() for key, value in observation["state"].items()}
             env.model_client.call(func_name="update_obs", obs=observation)
             start = time.perf_counter()
-            actions = env.model_client.call(func_name="get_action")
+            if not pending_actions:
+                pending_actions = list(env.model_client.call(func_name="get_action"))
+                if not pending_actions or (not pi05 and len(pending_actions) != 1):
+                    raise ValueError("unexpected action chunk length")
+                row["requested_chunk_length"] = len(pending_actions)
             row["request_seconds"] = time.perf_counter() - start
-            if len(actions) != 1:
-                raise ValueError(f"expected one action, got {len(actions)}")
-            action = actions[0]
+            action = pending_actions.pop(0)
             expected_dims = {"left_arm_joint_state": 6, "left_ee_joint_state": 1,
                              "right_arm_joint_state": 6, "right_ee_joint_state": 1}
             if {key: len(value) for key, value in action.items()} != expected_dims:
