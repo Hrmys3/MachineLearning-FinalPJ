@@ -461,7 +461,11 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint-dir", type=Path)
     parser.add_argument("--server-protocol", type=Path)
     parser.add_argument("--checkpoint", choices=("best", "last"), default="last")
+    parser.add_argument("--pi05-protocol", type=Path)
+    parser.add_argument("--layout-id", type=int, choices=(5,3,2), default=0)
     args = parser.parse_args()
+    if args.pi05_protocol:
+        args.evaluation = args.verify_layout_file = True
     if args.device_id < 0 or not 1 <= args.port <= 65535:
         parser.error("invalid GPU index or port")
     raise SystemExit(main(args))
