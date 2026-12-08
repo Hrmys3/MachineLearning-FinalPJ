@@ -163,6 +163,10 @@ def main(args):
                     if str(local["skill_mode"]) != "diverse":
                         raise ValueError("Fast-RUA requires the diverse head")
                     from fast_rua_selector import FastRuaSelector
+                    protocol["fast_rua"] = dict(revision="80e4eac50d9a9a63e3c828af3ab6b6ec41c4d101",
+                                                weights=os.environ["FAST_RUA_WEIGHTS"], decision_seed=0,
+                                                infer_sha256=digest(Path(__file__).with_name("fast_rua_infer.py")),
+                                                selector_sha256=digest(Path(__file__).with_name("fast_rua_selector.py")))
                     skills.selector = FastRuaSelector(os.environ["FAST_RUA_PYTHON"], os.environ["FAST_RUA_WEIGHTS"],
                                                       args.output / "fast_rua_decisions")
                 protocol['compact_transit'] = args.compact_transit
