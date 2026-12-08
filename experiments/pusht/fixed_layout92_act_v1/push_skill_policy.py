@@ -8,6 +8,7 @@ from tip_xy import TipXYLimit
 
 class PushPolicy:
     def __init__(self, model, urdf, compact_transit=False):
+        self.selector = None
         self.compact_transit = compact_transit
         self.model=model
         self.feedback=str(model["skill_mode"])=="feedback"
@@ -21,6 +22,8 @@ class PushPolicy:
         self.last_score=[0.,0.];self.t=0;self.age=0;self.last_mode=-1
 
     def observe(self,t,images,state):
+        if self.selector is not None:
+            self.images = images
         self.state=state
         wrists=[state[s+'_ee_pose'] for s in ('left','right')]
         if self.pad is None and t%4==0:
@@ -45,7 +48,7 @@ class PushPolicy:
         cost=np.linalg.norm(error-predicted,axis=1)
         for i,until in self.cooldown.items():
             if self.strokes<until:cost[i]+=.055
-        idx=int(np.argmin(cost))
+        idx = int(np.argmin(cost)) if self.selector is None else self.selector.choose(self, lengths)
         if self.feedback:
             from contact_feedback import select
             idx, length = select(self)

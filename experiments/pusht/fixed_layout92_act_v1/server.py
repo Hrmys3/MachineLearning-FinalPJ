@@ -159,6 +159,12 @@ def main(args):
             if 'push_bank' in local:
                 from push_skill_policy import PushPolicy
                 skills = PushPolicy(local, UPSTREAM.parent/'Assets/Robots/x5/X5A.urdf', args.compact_transit)
+                if os.environ.get("FAST_RUA_WEIGHTS"):
+                    if str(local["skill_mode"]) != "diverse":
+                        raise ValueError("Fast-RUA requires the diverse head")
+                    from fast_rua_selector import FastRuaSelector
+                    skills.selector = FastRuaSelector(os.environ["FAST_RUA_PYTHON"], os.environ["FAST_RUA_WEIGHTS"],
+                                                      args.output / "fast_rua_decisions")
                 protocol['compact_transit'] = args.compact_transit
             elif 'retarget_weights' in local:
                 from visual_retarget import VisualRetarget
