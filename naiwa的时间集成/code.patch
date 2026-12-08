@@ -1,0 +1,486 @@
+diff --git a/configs/lift/default.yaml b/configs/lift/default.yaml
+index 3b36a0e..4d8054b 100644
+--- a/configs/lift/default.yaml
++++ b/configs/lift/default.yaml
+@@ -9,7 +9,7 @@ random_set:
+   count: 100
+   seed: 20261103
+ eval:
+-  initial_states: random  # random 或 valid（历史20个示范初态）；评测CLI：--initial-states random|valid
++  initial_states: random  # random / valid / heldout（heldout为保留测试初态，不得用于调参）
+   policy: act_hold  # act 或 act_hold；评测/测速CLI：--policy act|act_hold
+   steps: 100  # 评测CLI：--steps N
+   execution_horizon: 5  # H，不能超过checkpoint预测长度K；评测CLI：--execution-horizon H
+@@ -29,6 +29,10 @@ eval:
+   precision: fp32
+   compile_model: false
+   phase_diagnostics: false  # 评测CLI：--phase-diagnostics；只记录，不改变控制
++  temporal_ensemble: false  # 评测CLI：--temporal-ensemble；ACT时间集成，只改变动作聚合
++  temporal_ensemble_window: 10  # 评测CLI：--te-window N；保留的预测块数
++  temporal_ensemble_m: 0.01     # 评测CLI：--te-m N；指数衰减系数，越大越依赖最新块
++  temporal_ensemble_gripper: average  # 评测CLI：--te-gripper average|latest；夹爪维是否参与平均
+   episode_ids: null  # 评测CLI：--episode-ids 11,56；实际初态编号，不能与episode_limit同时使用
+   episode_limit: null       # 测速可取前N个固定初态，不改变冻结集本身；仅测速CLI：--episodes N（默认10，覆盖此值）
+ model:
+diff --git a/configs/lift/seed43.yaml b/configs/lift/seed43.yaml
+new file mode 100644
+index 0000000..800a637
+--- /dev/null
++++ b/configs/lift/seed43.yaml
+@@ -0,0 +1,82 @@
++# 统一参数；命令从仓库根目录执行。复制本文件并传 --config 可建立新方案。
++# 下文“评测CLI”指单轮/批量评测入口；“测速CLI”仅指 scripts/lift/tools/benchmark_speed.py。
++# 测速 --variants 还会按方案覆盖缓存、worker、精度、编译、模型复用等；以生成的有效YAML为准。
++# model/train 用于下次训练；已有checkpoint的结构和图像尺寸以checkpoint为准。
++# 随机集冻结后修改count/seed须使用新path，禁止覆盖旧集。
++random_set:
++  # 同一固定模型，原生reset采样方块xy/yaw和机器人初始化噪声
++  path: data/lift/lift_act/random_dev100_v1.hdf5
++  count: 100
++  seed: 20261103
++eval:
++  initial_states: random  # random / valid / heldout（heldout为保留测试初态，不得用于调参）
++  policy: act_hold  # act 或 act_hold；评测/测速CLI：--policy act|act_hold
++  steps: 100  # 评测CLI：--steps N
++  execution_horizon: 5  # H，不能超过checkpoint预测长度K；评测CLI：--execution-horizon H
++  control_freq: 20  # PH动作仅验证20Hz，当前禁止直接修改
++  hold_trigger_height: 0.04  # 方块中心相对桌面，米；只改变规则触发
++  hold_trigger_steps: 10
++  metric_confirmation_steps: 10
++  metric_hold_seconds: 2.0
++  hold_position_gain: 1.0
++  hold_rotation_gain: 1.0
++  checkpoint: outputs/lift/act_lift20_candidate/checkpoint.pt  # 评测CLI：--checkpoint PATH
++  precision: fp32           # amp_fp16 / amp_bf16需另验证成功率
++  inference_mode: true
++  compile_model: false      # opt-in，首次编译开销计入总时间
++  num_workers: 2            # 同时运行的GPU评测worker，先比较1与2
++  episodes_per_worker: 10   # >1复用模型；环境每轮重建，定期重启隔离故障
++  precision: fp32
++  compile_model: false
++  phase_diagnostics: false  # 评测CLI：--phase-diagnostics；只记录，不改变控制
++  temporal_ensemble: false  # 评测CLI：--temporal-ensemble；ACT时间集成，只改变动作聚合
++  temporal_ensemble_window: 10  # 评测CLI：--te-window N；保留的预测块数
++  temporal_ensemble_m: 0.01     # 评测CLI：--te-m N；指数衰减系数，越大越依赖最新块
++  temporal_ensemble_gripper: average  # 评测CLI：--te-gripper average|latest；夹爪维是否参与平均
++  episode_ids: null  # 评测CLI：--episode-ids 11,56；实际初态编号，不能与episode_limit同时使用
++  episode_limit: null       # 测速可取前N个固定初态，不改变冻结集本身；仅测速CLI：--episodes N（默认10，覆盖此值）
++model:
++  chunk_size: 20
++  hidden_dim: 256
++  dim_feedforward: 1024
++  enc_layers: 4
++  dec_layers: 4
++  nheads: 8
++  backbone: resnet18
++  dropout: 0.1
++  image_size:
++  - 128
++  - 128
++train:
++  budget: 20  # 20或50，自动配套训练统计量；训练CLI：--budget 20|50
++  seed: 43
++  updates: 2000  # 仅测速CLI：--updates N（默认200，覆盖此值）
++  batch_size: 8
++  lr: 0.0001
++  lr_backbone: 1.0e-05
++  weight_decay: 0.0001
++  kl_weight: 10.0
++  gradient_clip: 1.0
++  pretrained_backbone: true  # ACT_PRETRAINED环境变量可覆盖
++  output: outputs/lift/act_lift50_s43_v1  # seed43 复验
++  num_workers: 0
++  pin_memory: false
++  persistent_workers: false
++  prefetch_factor: 2
++  cache_mode: none          # none / raw_ram / processed_ram；缓存模式要求worker=0
++  non_blocking_transfer: false
++  precision: fp32
++  compile_model: false
++performance:
++  torch_threads: null       # CPU预处理线程；A/B用相同设置，避免过度线程竞争；仅测速CLI：--torch-threads N（默认1，覆盖此值）
++  timing_enabled: true
++  cuda_events: false        # 详细GPU事件计时有额外开销，A/B使用相同设置；仅测速CLI：--diagnostics 强制开启
++  hardware_monitor_enabled: false  # 仅测速CLI：--diagnostics 强制开启
++  hardware_sample_seconds: 1.0
++  warmup_updates: 20        # 只从稳定训练速度统计排除，不跳过训练
++  profiler_enabled: false
++  profiler_active_steps: 5
++video:
++  save_rollout: true  # 仅测速CLI：--no-video 强制关闭
++  frame_stride: 1           # 只抽取保存帧，不改变图像观测/20Hz/100步
++  auto_make_grids: true  # 仅测速CLI：--no-video 强制关闭
+diff --git a/src/mlpj/lift/config.py b/src/mlpj/lift/config.py
+index c13820f..ca8bb61 100644
+--- a/src/mlpj/lift/config.py
++++ b/src/mlpj/lift/config.py
+@@ -28,7 +28,9 @@ def load_config(path=DEFAULT_CONFIG):
+                   'precision': 'fp32', 'compile_model': False},
+         'eval': {'precision': 'fp32', 'inference_mode': False, 'compile_model': False,
+                  'num_workers': 1, 'episodes_per_worker': 1, 'episode_limit': None,
+-                 'episode_ids': None, 'phase_diagnostics': False},
++                 'episode_ids': None, 'phase_diagnostics': False,
++                 'temporal_ensemble': False, 'temporal_ensemble_window': 10,
++                 'temporal_ensemble_m': 0.01, 'temporal_ensemble_gripper': 'average'},
+         'video': {'save_rollout': True, 'frame_stride': 1, 'auto_make_grids': True},
+     }
+     for group, values in defaults.items():
+@@ -42,8 +44,17 @@ def load_config(path=DEFAULT_CONFIG):
+                   e['metric_confirmation_steps'], m['chunk_size'], t['updates'], t['batch_size']]:
+         if not isinstance(value, int) or value <= 0:
+             raise ValueError('数量与步数必须为正整数')
+-    if e['initial_states'] not in ['random', 'valid'] or e['policy'] not in ['act', 'act_hold']:
++    if e['initial_states'] not in ['random', 'valid', 'heldout'] or e['policy'] not in ['act', 'act_hold']:
+         raise ValueError('未知初始化或策略')
++    if not isinstance(e['temporal_ensemble'], bool):
++        raise ValueError('temporal_ensemble须为布尔值')
++    if not isinstance(e['temporal_ensemble_window'], int) or isinstance(e['temporal_ensemble_window'], bool) \
++            or e['temporal_ensemble_window'] < 1:
++        raise ValueError('temporal_ensemble_window须为正整数')
++    if not math.isfinite(e['temporal_ensemble_m']) or e['temporal_ensemble_m'] < 0:
++        raise ValueError('temporal_ensemble_m须为非负有限数值')
++    if e['temporal_ensemble_gripper'] not in ['average', 'latest']:
++        raise ValueError('temporal_ensemble_gripper须为average或latest')
+     hold_steps = round(e['metric_hold_seconds'] * e['control_freq'])
+     if e['metric_hold_seconds'] <= 0 or abs(hold_steps - e['metric_hold_seconds'] * 20) > 1e-9:
+         raise ValueError('保持时长须对应整数控制步')
+diff --git a/src/mlpj/lift/eval/eval_act_one.py b/src/mlpj/lift/eval/eval_act_one.py
+index d9475fd..956b6e9 100644
+--- a/src/mlpj/lift/eval/eval_act_one.py
++++ b/src/mlpj/lift/eval/eval_act_one.py
+@@ -130,12 +130,12 @@ def main(args=None, runtime=None):
+ 
+         flips = {camera: True for camera in CAMERAS}
+         expected_state = None
+-        if args.initial_states == "valid":
++        cache_path = BASE / "episodes" / f"episode_{episode_id:04d}.hdf5"
++        if args.initial_states == "valid" and cache_path.exists():
+             # 与同一示范的缓存首帧比较，确认每路相机的翻转约定。
++            # heldout 初态没有缓存，沿用已验证的实时渲染翻转约定（两路均为True）。
+             flips = {}
+-            with h5py.File(
+-                BASE / "episodes" / f"episode_{episode_id:04d}.hdf5", "r"
+-            ) as f:
++            with h5py.File(cache_path, "r") as f:
+                 for camera in CAMERAS:
+                     recorded = f[f"images/{camera}"][0].astype(np.float32)
+                     raw = obs[f"{camera}_image"]
+@@ -209,6 +209,14 @@ def main(args=None, runtime=None):
+         horizon = settings["execution_horizon"]
+         if horizon > ckpt["model_args"]["num_queries"]:
+             raise ValueError("执行长度不能超过checkpoint预测长度")
++        ensemble = None
++        if settings.get("temporal_ensemble"):
++            from mlpj.lift.eval.temporal_ensemble import TemporalEnsembler
++            ensemble = TemporalEnsembler(
++                window=settings["temporal_ensemble_window"],
++                decay=settings["temporal_ensemble_m"],
++                average_gripper=settings.get("temporal_ensemble_gripper", "average") == "average",
++            )
+         metric = FirstLiftMetric(settings["metric_confirmation_steps"], settings["metric_hold_seconds"])
+         hold = HoldController(settings["hold_position_gain"], settings["hold_rotation_gain"]) if args.policy == "act_hold" else None
+         geometric_metric = FirstLiftMetric(settings["metric_confirmation_steps"], settings["metric_hold_seconds"]) if object_spec else None
+@@ -242,11 +250,19 @@ def main(args=None, runtime=None):
+             with timings.stage("policy_predict_total"):
+                 chunk = predict(obs) if hold_start_step is None else np.zeros((horizon, 7))
+             chunk_id += 1
++            block_start = step
++            if ensemble is not None and hold_start_step is None:
++                ensemble.add(block_start, chunk)
+             for chunk_offset, action in enumerate(chunk[:min(horizon, args.steps - step)]):
+                 action_source = "act"
+                 if hold_start_step is not None:
+                     action = hold.action(obs)
+                     action_source = "hold_rule"
++                elif ensemble is not None:
++                    averaged = ensemble.action(block_start + chunk_offset)
++                    if averaged is not None:
++                        action = averaged
++                        action_source = "act_te"
+ 
+                 before_eef = obs["robot0_eef_pos"].copy()
+                 before_cube = obs["cube_pos"].copy()
+@@ -297,6 +313,7 @@ def main(args=None, runtime=None):
+                     "time_s": step / 20.0,
+                     "chunk_id": chunk_id,
+                     "chunk_offset": chunk_offset,
++                    "te_contributors": ensemble.last_contributors if ensemble is not None else 0,
+                     "reward": float(reward),
+                     "native_success": int(success),
+                     "success_streak_steps": success_streak,
+@@ -390,6 +407,10 @@ def main(args=None, runtime=None):
+             "first_success_step": first_success,
+             "image_flips": flips,
+             "execution_horizon": horizon,
++            "temporal_ensemble": bool(settings.get("temporal_ensemble")),
++            "temporal_ensemble_window": settings.get("temporal_ensemble_window"),
++            "temporal_ensemble_m": settings.get("temporal_ensemble_m"),
++            "temporal_ensemble_gripper": settings.get("temporal_ensemble_gripper"),
+             "max_native_success_streak_steps": max_success_streak,
+             "max_native_success_streak_seconds": max_success_streak / 20,
+             "stable_native_success_10_steps": max_success_streak >= 10,
+diff --git a/src/mlpj/lift/eval/lift_protocol.py b/src/mlpj/lift/eval/lift_protocol.py
+index 7f25656..1f5469b 100644
+--- a/src/mlpj/lift/eval/lift_protocol.py
++++ b/src/mlpj/lift/eval/lift_protocol.py
+@@ -94,7 +94,8 @@ class HoldController:
+ def parse_args(batch=False):
+     parser = argparse.ArgumentParser(description="ACT Lift 验证；act_hold 使用物体真值触发规则保持")
+     parser.add_argument("--config", type=Path, default=Path("configs/lift/default.yaml"))
+-    parser.add_argument("--initial-states", choices=["random", "valid"])
++    parser.add_argument("--initial-states", choices=["random", "valid", "heldout"],
++                        help="random=固定随机开发集；valid=验证示范初态；heldout=保留测试示范初态（不得用于调参）")
+     parser.add_argument("--policy", choices=["act", "act_hold"])
+     parser.add_argument("--output", type=Path, required=True, help="独立实验目录，不复用已有逐轮目录")
+     parser.add_argument("--checkpoint", type=Path, default=None)
+@@ -104,6 +105,14 @@ def parse_args(batch=False):
+     parser.add_argument("--episode-ids", help="初态编号列表，如11,56；不能与episode_limit同时使用")
+     parser.add_argument("--phase-diagnostics", action="store_true", default=None,
+                         help="记录完整预测块、姿态与步末接触；覆盖eval.phase_diagnostics")
++    parser.add_argument("--temporal-ensemble", action="store_true", default=None,
++                        help="启用ACT时间集成；覆盖eval.temporal_ensemble")
++    parser.add_argument("--te-window", type=int, default=None,
++                        help="时间集成保留的预测块数；覆盖eval.temporal_ensemble_window")
++    parser.add_argument("--te-m", type=float, default=None,
++                        help="时间集成指数衰减系数m；覆盖eval.temporal_ensemble_m")
++    parser.add_argument("--te-gripper", choices=["average", "latest"], default=None,
++                        help="夹爪维度是否参与平均：average平均，latest取最新块；覆盖eval.temporal_ensemble_gripper")
+     if not batch:
+         parser.add_argument("--worker-indices", help="内部：同一worker顺序评测的索引列表")
+         parser.add_argument("--index", type=int, default=int(os.environ.get("EVAL_INDEX", "0")))
+@@ -124,10 +133,22 @@ def parse_args(batch=False):
+             parser.error('--episode-ids须为逗号分隔整数')
+     if args.phase_diagnostics is not None:
+         e['phase_diagnostics'] = args.phase_diagnostics
++    if args.temporal_ensemble is not None:
++        e['temporal_ensemble'] = args.temporal_ensemble
++    if args.te_window is not None:
++        e['temporal_ensemble_window'] = args.te_window
++    if args.te_m is not None:
++        e['temporal_ensemble_m'] = args.te_m
++    if args.te_gripper is not None:
++        e['temporal_ensemble_gripper'] = args.te_gripper
+     try:
+         validate_diagnostics(e)
+     except ValueError as exc:
+         parser.error(str(exc))
++    if e['temporal_ensemble_window'] < 1:
++        parser.error("--te-window 须为正整数")
++    if e['temporal_ensemble_m'] < 0:
++        parser.error("--te-m 须为非负数")
+     if e["execution_horizon"] <= 0:
+         parser.error("--execution-horizon 须为正整数")
+     if args.steps < round(e["metric_hold_seconds"] * 20):
+@@ -146,7 +167,11 @@ def experiment_config(args):
+         "checkpoint_sha256": digest.hexdigest(),
+         "code_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
+         "git_status": subprocess.check_output(["git", "status", "--porcelain"], text=True),
+-        "split": "random_development" if args.initial_states == "random" else "valid",
++        "split": {"random": "random_development", "valid": "valid", "heldout": "heldout_test"}[args.initial_states],
++        "temporal_ensemble": args.settings["eval"]["temporal_ensemble"],
++        "temporal_ensemble_window": args.settings["eval"]["temporal_ensemble_window"],
++        "temporal_ensemble_m": args.settings["eval"]["temporal_ensemble_m"],
++        "temporal_ensemble_gripper": args.settings["eval"]["temporal_ensemble_gripper"],
+         "parameters": args.settings,
+         "random_set_sha256": hashlib.sha256(Path(args.settings["random_set"]["path"]).read_bytes()).hexdigest() if args.initial_states == "random" else None,
+         "splits_sha256": hashlib.sha256(Path("data/lift/lift_act/splits.json").read_bytes()).hexdigest(),
+@@ -167,8 +192,9 @@ def experiment_config(args):
+ 
+ 
+ def evaluation_ids(args):
+-    if args.initial_states == "valid":
+-        return select_episode_ids(json.loads(Path("data/lift/lift_act/splits.json").read_text())["valid"], args.settings["eval"])
++    if args.initial_states in ("valid", "heldout"):
++        splits = json.loads(Path("data/lift/lift_act/splits.json").read_text())
++        return select_episode_ids(splits[args.initial_states], args.settings["eval"])
+     import h5py
+     path = Path(args.settings["random_set"]["path"])
+     manifest = json.loads(path.with_suffix(".json").read_text())
+diff --git a/src/mlpj/lift/eval/temporal_ensemble.py b/src/mlpj/lift/eval/temporal_ensemble.py
+new file mode 100644
+index 0000000..9eafb3d
+--- /dev/null
++++ b/src/mlpj/lift/eval/temporal_ensemble.py
+@@ -0,0 +1,87 @@
++"""ACT 时间集成（temporal ensembling）。
++
++参考：Zhao et al., *Learning Fine-Grained Bimanual Manipulation with Low-Cost
++Hardware*（ACT, RSS 2023）中的 temporal aggregation。
++
++思路：策略每个块预测 K 步动作，但只执行前 H 步就重新观测预测。
++相邻块对同一绝对步号会给出多个预测，直接丢掉旧块会让动作在块边界跳变。
++时间集成保留最近 W 个块，对同一绝对步号的动作取指数加权平均：
++
++    w_i = exp(-m * age_i)
++
++age 以“块”为单位，最新块 age=0、权重最大；m 越大越依赖最新预测。
++这样既降低块边界抖动，又让早期预测的影响随时间自然衰减。
++
++本模块只做动作平均，不改变观测、不改变控制频率、不改变成功判据。
++"""
++
++from collections import deque
++
++import numpy as np
++
++
++class TemporalEnsembler:
++    """对重叠预测块做指数加权平均。
++
++    参数
++    ----
++    window : 保留的块数上限（>=1）。1 表示退化为“只用最新块”，与关闭时间集成等价。
++    decay : 指数衰减系数 m（>=0）。0 表示所有块等权平均。
++    action_min / action_max : 平均后再夹紧的范围，保持与环境动作空间一致。
++    """
++
++    def __init__(self, window=10, decay=0.01, action_min=-1.0, action_max=1.0,
++                 average_gripper=True):
++        if window < 1:
++            raise ValueError('时间集成窗口必须为正整数')
++        if decay < 0:
++            raise ValueError('时间集成衰减系数不能为负')
++        self.window = int(window)
++        self.decay = float(decay)
++        self.action_min = float(action_min)
++        self.action_max = float(action_max)
++        self.average_gripper = bool(average_gripper)
++        self.blocks = deque(maxlen=self.window)
++        self.last_contributors = 0
++
++    def add(self, start_step, chunk):
++        """登记一个新预测块；start_step 为该块第 0 个动作对应的绝对步号。"""
++        chunk = np.asarray(chunk, dtype=np.float64)
++        if chunk.ndim != 2:
++            raise ValueError('预测块形状应为 (K, action_dim)')
++        self.blocks.append((int(start_step), chunk.copy()))
++
++    def action(self, step):
++        """返回绝对步号 step 的集成动作；无任何块覆盖时返回 None。"""
++        if not self.blocks:
++            return None
++        newest = len(self.blocks) - 1
++        total = np.zeros(self.blocks[-1][1].shape[1], dtype=np.float64)
++        weight_sum = 0.0
++        contributors = 0
++        for index, (start, chunk) in enumerate(self.blocks):
++            offset = step - start
++            if offset < 0 or offset >= len(chunk):
++                continue
++            age = newest - index
++            weight = np.exp(-self.decay * age)
++            total += weight * chunk[offset]
++            weight_sum += weight
++            contributors += 1
++        if weight_sum == 0.0:
++            return None
++        self.last_contributors = contributors
++        averaged = total / weight_sum
++        if not self.average_gripper:
++            # 夹爪维度不做平均：合并旧块会把 ±1 的开合指令稀释成中间值，
++            # 导致夹持力不足。位姿仍然平滑，开合时点取最新块。
++            start, chunk = self.blocks[-1]
++            offset = step - start
++            if 0 <= offset < len(chunk):
++                averaged = averaged.copy()
++                averaged[-1] = chunk[offset][-1]
++        return np.clip(averaged, self.action_min, self.action_max)
++
++    def reset(self):
++        self.blocks.clear()
++        self.last_contributors = 0
+diff --git a/tests/lift/test_temporal_ensemble.py b/tests/lift/test_temporal_ensemble.py
+new file mode 100644
+index 0000000..ef03613
+--- /dev/null
++++ b/tests/lift/test_temporal_ensemble.py
+@@ -0,0 +1,89 @@
++"""时间集成（temporal ensembling）边界检查，无需 CUDA 或仿真。"""
++import unittest
++
++import numpy as np
++
++from mlpj.lift.eval.temporal_ensemble import TemporalEnsembler
++
++
++class TemporalEnsemblerTests(unittest.TestCase):
++    def test_single_block_equals_raw_action(self):
++        ens = TemporalEnsembler(window=5, decay=0.01)
++        chunk = np.arange(20, dtype=float).reshape(10, 2) * 0.05
++        ens.add(0, chunk)
++        np.testing.assert_allclose(ens.action(3), np.clip(chunk[3], -1, 1))
++
++    def test_zero_decay_averages_overlapping_blocks(self):
++        ens = TemporalEnsembler(window=5, decay=0.0)
++        first = np.full((10, 7), 0.2)
++        second = np.full((10, 7), 0.6)
++        ens.add(0, first)
++        ens.add(5, second)
++        # 绝对步号 5..9 同时被两个块覆盖，等权平均应为 0.4
++        np.testing.assert_allclose(ens.action(7), np.full(7, 0.4), atol=1e-12)
++
++    def test_latest_block_dominates_with_large_decay(self):
++        ens = TemporalEnsembler(window=5, decay=1000.0)
++        ens.add(0, np.full((10, 7), 0.2))
++        ens.add(5, np.full((10, 7), 0.6))
++        np.testing.assert_allclose(ens.action(7), np.full(7, 0.6), atol=1e-9)
++
++    def test_window_drops_oldest_block(self):
++        ens = TemporalEnsembler(window=1, decay=0.0)
++        ens.add(0, np.full((10, 7), 0.2))
++        ens.add(5, np.full((10, 7), 0.6))
++        # 只有最新块保留，步号 5..9 覆盖，7 应等于 0.6
++        np.testing.assert_allclose(ens.action(7), np.full(7, 0.6), atol=1e-12)
++        # 步号 0..4 已无块覆盖
++        self.assertIsNone(ens.action(0))
++
++    def test_no_block_returns_none(self):
++        ens = TemporalEnsembler()
++        self.assertIsNone(ens.action(0))
++        self.assertEqual(ens.last_contributors, 0)
++
++    def test_action_clipped_to_range(self):
++        ens = TemporalEnsembler(window=2, decay=0.0)
++        ens.add(0, np.full((5, 7), 3.0))
++        np.testing.assert_allclose(ens.action(2), np.full(7, 1.0))
++
++    def test_reset_clears_history(self):
++        ens = TemporalEnsembler(window=3)
++        ens.add(0, np.ones((5, 7)))
++        ens.reset()
++        self.assertIsNone(ens.action(0))
++
++    def test_gripper_latest_keeps_newest_command(self):
++        ens = TemporalEnsembler(window=5, decay=0.0, average_gripper=False)
++        old = np.zeros((10, 7))
++        old[:, -1] = -1.0
++        new = np.zeros((10, 7))
++        new[:, -1] = 1.0
++        ens.add(0, old)
++        ens.add(5, new)
++        action = ens.action(7)
++        # 位姿维等权平均仍为 0，夹爪维取最新块的 +1
++        np.testing.assert_allclose(action[:-1], np.zeros(6), atol=1e-12)
++        self.assertAlmostEqual(action[-1], 1.0)
++
++    def test_gripper_average_dilutes_command(self):
++        ens = TemporalEnsembler(window=5, decay=0.0, average_gripper=True)
++        old = np.zeros((10, 7))
++        old[:, -1] = -1.0
++        new = np.zeros((10, 7))
++        new[:, -1] = 1.0
++        ens.add(0, old)
++        ens.add(5, new)
++        self.assertAlmostEqual(ens.action(7)[-1], 0.0)
++
++    def test_invalid_parameters_rejected(self):
++        with self.assertRaises(ValueError):
++            TemporalEnsembler(window=0)
++        with self.assertRaises(ValueError):
++            TemporalEnsembler(decay=-1.0)
++        with self.assertRaises(ValueError):
++            TemporalEnsembler().add(0, np.zeros(7))
++
++
++if __name__ == "__main__":
++    unittest.main()

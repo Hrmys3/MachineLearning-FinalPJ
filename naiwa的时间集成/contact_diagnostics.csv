@@ -1,0 +1,10 @@
+episode_id,dual_pad_steps_no_te,dual_pad_steps_with_te,first_dual_pad_step_with_te,left_pad_steps_no_te,right_pad_steps_no_te,peak_cube_z_no_te,peak_cube_z_with_te,final_success_no_te,final_success_with_te
+1,0,57,44,0,4,0.8301,0.9585,False,True
+16,3,64,37,3,7,0.8441,0.96,False,True
+18,32,60,41,32,34,0.964,0.9611,False,True
+26,0,61,40,0,7,0.8301,0.9621,False,True
+34,0,58,43,0,0,0.8301,0.9583,False,True
+46,0,63,38,0,5,0.8301,0.9691,False,True
+62,0,62,39,0,0,0.8301,0.9534,False,True
+66,0,60,41,0,4,0.8301,0.968,False,True
+76,2,63,38,2,4,0.8301,0.9631,False,True
