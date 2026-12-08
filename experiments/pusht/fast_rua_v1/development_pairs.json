@@ -1,0 +1,684 @@
+{
+  "planned_per_arm": 3,
+  "pairs": [
+    {
+      "layout": 5,
+      "control": {
+        "run": "outputs/pusht/checks/fast_rua_v1/control_5",
+        "layout": 5,
+        "layout_sha256": "5d0587a9c8ad08295c2272fb51be604e589e25aaea77d541d5651eeee40f410b",
+        "head_sha256": "21d8379c4f330bb16cdd96910fd161732af33cbb4e1aae6c5c0cc5ee334c95e5",
+        "steps": 1500,
+        "native": false,
+        "sustained": false,
+        "first_sustained": null,
+        "first_motion": 80,
+        "max_coverage": 0.7939899723774781,
+        "final_coverage": 0.7721888723559677,
+        "initial_distance_mm": 155.4312522088942,
+        "final_distance_mm": 2.7110954489271886,
+        "closest_mm": 1.797914619737497,
+        "peak_speed_mps": 0.05212240389999222,
+        "max_applied_error": 1.1920928955078125e-07,
+        "failure": "native_timeout",
+        "complete": true,
+        "dual": false,
+        "max_lift_mm": 0.0026226043701171875,
+        "strokes": [
+          {
+            "first_action": 1,
+            "last_action": 156,
+            "template": 1,
+            "coverage_delta": 0.21934112532159003,
+            "yaw_delta_deg": 4.806784320330594
+          },
+          {
+            "first_action": 157,
+            "last_action": 250,
+            "template": 23,
+            "coverage_delta": 0.11872398146461374,
+            "yaw_delta_deg": -13.372503633316635
+          },
+          {
+            "first_action": 251,
+            "last_action": 351,
+            "template": 18,
+            "coverage_delta": 0.23714757661160807,
+            "yaw_delta_deg": 46.37845493678355
+          },
+          {
+            "first_action": 352,
+            "last_action": 430,
+            "template": 33,
+            "coverage_delta": 0.02647095989302939,
+            "yaw_delta_deg": 22.596434816735595
+          },
+          {
+            "first_action": 431,
+            "last_action": 1500,
+            "template": 30,
+            "coverage_delta": 0.17050522906512644,
+            "yaw_delta_deg": -11.76151634418975
+          }
+        ]
+      },
+      "rua": {
+        "run": "outputs/pusht/checks/fast_rua_v1/rua_5",
+        "layout": 5,
+        "layout_sha256": "5d0587a9c8ad08295c2272fb51be604e589e25aaea77d541d5651eeee40f410b",
+        "head_sha256": "21d8379c4f330bb16cdd96910fd161732af33cbb4e1aae6c5c0cc5ee334c95e5",
+        "steps": 872,
+        "native": true,
+        "sustained": true,
+        "first_sustained": 829,
+        "first_motion": 97,
+        "max_coverage": 0.8469390805080712,
+        "final_coverage": 0.8469390805080712,
+        "initial_distance_mm": 155.4312522088942,
+        "final_distance_mm": 3.3975385760694197,
+        "closest_mm": 3.3975385760694197,
+        "peak_speed_mps": 0.08075095255594616,
+        "max_applied_error": 1.1920928910669204e-07,
+        "failure": null,
+        "complete": true,
+        "dual": true,
+        "max_lift_mm": 0.3662109375,
+        "strokes": [
+          {
+            "first_action": 1,
+            "last_action": 171,
+            "template": 15,
+            "coverage_delta": 0.1868663354694909,
+            "yaw_delta_deg": -16.994251053023206,
+            "expected_rotation": "CCW",
+            "seconds": 11.526545252185315,
+            "attempts": 1
+          },
+          {
+            "first_action": 172,
+            "last_action": 254,
+            "template": 15,
+            "coverage_delta": -0.02975514541199603,
+            "yaw_delta_deg": -16.983808135029236,
+            "expected_rotation": "CCW",
+            "seconds": 11.661954265087843,
+            "attempts": 1
+          },
+          {
+            "first_action": 255,
+            "last_action": 364,
+            "template": 12,
+            "coverage_delta": -0.15711119005749488,
+            "yaw_delta_deg": 36.14049827083531,
+            "expected_rotation": "CCW",
+            "seconds": 11.26732507487759,
+            "attempts": 1
+          },
+          {
+            "first_action": 365,
+            "last_action": 463,
+            "template": 18,
+            "coverage_delta": 0.2223766970024429,
+            "yaw_delta_deg": 58.72166477293014,
+            "expected_rotation": "CCW",
+            "seconds": 11.022788904607296,
+            "attempts": 1
+          },
+          {
+            "first_action": 464,
+            "last_action": 579,
+            "template": 26,
+            "coverage_delta": 0.42481093909868084,
+            "yaw_delta_deg": -21.041051192527295,
+            "expected_rotation": "CCW",
+            "seconds": 11.214358276221901,
+            "attempts": 1
+          },
+          {
+            "first_action": 580,
+            "last_action": 673,
+            "template": 14,
+            "coverage_delta": -0.15036920261487152,
+            "yaw_delta_deg": -5.124921867318106,
+            "expected_rotation": "CCW",
+            "seconds": 11.099897183012217,
+            "attempts": 1
+          },
+          {
+            "first_action": 674,
+            "last_action": 761,
+            "template": 10,
+            "coverage_delta": 0.14996080587194816,
+            "yaw_delta_deg": 10.953327483951934,
+            "expected_rotation": "CCW",
+            "seconds": 11.177496036980301,
+            "attempts": 1
+          },
+          {
+            "first_action": 762,
+            "last_action": 872,
+            "template": 14,
+            "coverage_delta": 0.20015984114987084,
+            "yaw_delta_deg": -6.421049879753086,
+            "expected_rotation": "CCW",
+            "seconds": 11.166941520757973,
+            "attempts": 1
+          }
+        ]
+      }
+    },
+    {
+      "layout": 3,
+      "control": {
+        "run": "outputs/pusht/checks/fast_rua_v1/control_3",
+        "layout": 3,
+        "layout_sha256": "8c231073494d04972a82f704215898232b5a87d7f77a0f11f52fc0b2fa6f5f8b",
+        "head_sha256": "21d8379c4f330bb16cdd96910fd161732af33cbb4e1aae6c5c0cc5ee334c95e5",
+        "steps": 1185,
+        "native": true,
+        "sustained": true,
+        "first_sustained": 1144,
+        "first_motion": 101,
+        "max_coverage": 0.8219007871799371,
+        "final_coverage": 0.8219007871799371,
+        "initial_distance_mm": 587.7304359460741,
+        "final_distance_mm": 2.0649551154789876,
+        "closest_mm": 2.0649551154789876,
+        "peak_speed_mps": 0.061181769604018804,
+        "max_applied_error": 1.1920928955078125e-07,
+        "failure": null,
+        "complete": true,
+        "dual": true,
+        "max_lift_mm": 0.06902217864990234,
+        "strokes": [
+          {
+            "first_action": 1,
+            "last_action": 174,
+            "template": 22,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 9.860053612342416
+          },
+          {
+            "first_action": 175,
+            "last_action": 304,
+            "template": 22,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 5.550329397003224
+          },
+          {
+            "first_action": 305,
+            "last_action": 436,
+            "template": 22,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 4.210257205595574
+          },
+          {
+            "first_action": 437,
+            "last_action": 644,
+            "template": 24,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 104.02606541879037
+          },
+          {
+            "first_action": 645,
+            "last_action": 781,
+            "template": 29,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -93.81389729373866
+          },
+          {
+            "first_action": 782,
+            "last_action": 922,
+            "template": 13,
+            "coverage_delta": 0.12899069931053564,
+            "yaw_delta_deg": -50.56794998941861
+          },
+          {
+            "first_action": 923,
+            "last_action": 1058,
+            "template": 18,
+            "coverage_delta": 0.09100553508065579,
+            "yaw_delta_deg": 95.79567519775881
+          },
+          {
+            "first_action": 1059,
+            "last_action": 1185,
+            "template": 0,
+            "coverage_delta": 0.6019045527887457,
+            "yaw_delta_deg": 4.10546315443045
+          }
+        ]
+      },
+      "rua": {
+        "run": "outputs/pusht/checks/fast_rua_v1/rua_3",
+        "layout": 3,
+        "layout_sha256": "8c231073494d04972a82f704215898232b5a87d7f77a0f11f52fc0b2fa6f5f8b",
+        "head_sha256": "21d8379c4f330bb16cdd96910fd161732af33cbb4e1aae6c5c0cc5ee334c95e5",
+        "steps": 1500,
+        "native": false,
+        "sustained": false,
+        "first_sustained": null,
+        "first_motion": 99,
+        "max_coverage": 0.08867132872201244,
+        "final_coverage": 0.08867132872201244,
+        "initial_distance_mm": 587.7304359460741,
+        "final_distance_mm": 46.682212347286836,
+        "closest_mm": 46.682212347286836,
+        "peak_speed_mps": 0.07123839192679954,
+        "max_applied_error": 1.1920928955078125e-07,
+        "failure": "native_timeout",
+        "complete": true,
+        "dual": false,
+        "max_lift_mm": 0.20444393157958984,
+        "strokes": [
+          {
+            "first_action": 1,
+            "last_action": 176,
+            "template": 12,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 42.535537671940034,
+            "expected_rotation": "CCW",
+            "seconds": 11.686327048111707,
+            "attempts": 1
+          },
+          {
+            "first_action": 177,
+            "last_action": 302,
+            "template": 14,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -20.52247557673982,
+            "expected_rotation": "CCW",
+            "seconds": 11.847480189055204,
+            "attempts": 1
+          },
+          {
+            "first_action": 303,
+            "last_action": 462,
+            "template": 12,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 35.69455710237086,
+            "expected_rotation": "CCW",
+            "seconds": 11.200609056279063,
+            "attempts": 1
+          },
+          {
+            "first_action": 463,
+            "last_action": 607,
+            "template": 12,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 37.1724591540447,
+            "expected_rotation": "CCW",
+            "seconds": 11.024960565846413,
+            "attempts": 1
+          },
+          {
+            "first_action": 608,
+            "last_action": 802,
+            "template": 14,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -13.248032823477883,
+            "expected_rotation": "CCW",
+            "seconds": 11.177416157908738,
+            "attempts": 1
+          },
+          {
+            "first_action": 803,
+            "last_action": 889,
+            "template": 14,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -12.467360701620407,
+            "expected_rotation": "CCW",
+            "seconds": 10.54680752614513,
+            "attempts": 1
+          },
+          {
+            "first_action": 890,
+            "last_action": 956,
+            "template": 14,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -5.358995055603633,
+            "expected_rotation": "CCW",
+            "seconds": 11.090764208231121,
+            "attempts": 1
+          },
+          {
+            "first_action": 957,
+            "last_action": 1108,
+            "template": 12,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 59.215205821322016,
+            "expected_rotation": "CCW",
+            "seconds": 11.638896335847676,
+            "attempts": 1
+          },
+          {
+            "first_action": 1109,
+            "last_action": 1231,
+            "template": 25,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -52.199465574869656,
+            "expected_rotation": "CCW",
+            "seconds": 11.520962094888091,
+            "attempts": 1
+          },
+          {
+            "first_action": 1232,
+            "last_action": 1352,
+            "template": 12,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 32.73811382780956,
+            "expected_rotation": "CCW",
+            "seconds": 11.007155861705542,
+            "attempts": 1
+          },
+          {
+            "first_action": 1353,
+            "last_action": 1446,
+            "template": 16,
+            "coverage_delta": 0.08867132872201244,
+            "yaw_delta_deg": -31.868757681701513,
+            "expected_rotation": "CCW",
+            "seconds": 10.931517586112022,
+            "attempts": 1
+          },
+          {
+            "first_action": 1447,
+            "last_action": 1500,
+            "template": 12,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 10.771375688258559,
+            "attempts": 1
+          }
+        ]
+      }
+    },
+    {
+      "layout": 2,
+      "control": {
+        "run": "outputs/pusht/checks/fast_rua_v1/control_2",
+        "layout": 2,
+        "layout_sha256": "19a6d0035ba3047bbc143f64eab7ba9fdfc9bb65add317d799a956df896e24c0",
+        "head_sha256": "21d8379c4f330bb16cdd96910fd161732af33cbb4e1aae6c5c0cc5ee334c95e5",
+        "steps": 1115,
+        "native": true,
+        "sustained": true,
+        "first_sustained": 1071,
+        "first_motion": 92,
+        "max_coverage": 0.839851372471581,
+        "final_coverage": 0.8169847258739437,
+        "initial_distance_mm": 580.9895463166104,
+        "final_distance_mm": 1.5078911183070782,
+        "closest_mm": 1.1840036969030836,
+        "peak_speed_mps": 0.0590027741473696,
+        "max_applied_error": 1.1920928910669204e-07,
+        "failure": null,
+        "complete": true,
+        "dual": true,
+        "max_lift_mm": 0.04291534423828125,
+        "strokes": [
+          {
+            "first_action": 1,
+            "last_action": 167,
+            "template": 29,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -72.76756878293493
+          },
+          {
+            "first_action": 168,
+            "last_action": 306,
+            "template": 22,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 4.733121342756291
+          },
+          {
+            "first_action": 307,
+            "last_action": 435,
+            "template": 22,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 4.8345661901485615
+          },
+          {
+            "first_action": 436,
+            "last_action": 628,
+            "template": 22,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 4.598726611480785
+          },
+          {
+            "first_action": 629,
+            "last_action": 765,
+            "template": 28,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": -57.59614028836307
+          },
+          {
+            "first_action": 766,
+            "last_action": 904,
+            "template": 13,
+            "coverage_delta": 0.21660807268128604,
+            "yaw_delta_deg": -51.65230578811737
+          },
+          {
+            "first_action": 905,
+            "last_action": 1002,
+            "template": 10,
+            "coverage_delta": 0.29175855997415223,
+            "yaw_delta_deg": 16.827626905734263
+          },
+          {
+            "first_action": 1003,
+            "last_action": 1115,
+            "template": 15,
+            "coverage_delta": 0.3086180932185054,
+            "yaw_delta_deg": -5.088277637705432
+          }
+        ]
+      },
+      "rua": {
+        "run": "outputs/pusht/checks/fast_rua_v1/rua_2",
+        "layout": 2,
+        "layout_sha256": "19a6d0035ba3047bbc143f64eab7ba9fdfc9bb65add317d799a956df896e24c0",
+        "head_sha256": "21d8379c4f330bb16cdd96910fd161732af33cbb4e1aae6c5c0cc5ee334c95e5",
+        "steps": 1500,
+        "native": false,
+        "sustained": false,
+        "first_sustained": null,
+        "first_motion": 89,
+        "max_coverage": 0.0,
+        "final_coverage": 0.0,
+        "initial_distance_mm": 580.9895463166104,
+        "final_distance_mm": 530.1211307223538,
+        "closest_mm": 514.3407579834801,
+        "peak_speed_mps": 0.053380727206600934,
+        "max_applied_error": 1.1920928955078125e-07,
+        "failure": "native_timeout",
+        "complete": true,
+        "dual": false,
+        "max_lift_mm": 0.013768672943115234,
+        "strokes": [
+          {
+            "first_action": 1,
+            "last_action": 163,
+            "template": 20,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 76.25525173217788,
+            "expected_rotation": "CCW",
+            "seconds": 11.091847870964557,
+            "attempts": 1
+          },
+          {
+            "first_action": 164,
+            "last_action": 317,
+            "template": 20,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 74.48862840277296,
+            "expected_rotation": "CCW",
+            "seconds": 11.345703304279596,
+            "attempts": 1
+          },
+          {
+            "first_action": 318,
+            "last_action": 463,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 48.49080773724868,
+            "expected_rotation": "CCW",
+            "seconds": 11.468310819938779,
+            "attempts": 1
+          },
+          {
+            "first_action": 464,
+            "last_action": 538,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.423411152791232,
+            "attempts": 1
+          },
+          {
+            "first_action": 539,
+            "last_action": 675,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 10.908041714690626,
+            "attempts": 1
+          },
+          {
+            "first_action": 676,
+            "last_action": 782,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.321214352734387,
+            "attempts": 1
+          },
+          {
+            "first_action": 783,
+            "last_action": 889,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.113596756011248,
+            "attempts": 1
+          },
+          {
+            "first_action": 890,
+            "last_action": 996,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.297945217695087,
+            "attempts": 1
+          },
+          {
+            "first_action": 997,
+            "last_action": 1103,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.216411749832332,
+            "attempts": 1
+          },
+          {
+            "first_action": 1104,
+            "last_action": 1210,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 10.920903799124062,
+            "attempts": 1
+          },
+          {
+            "first_action": 1211,
+            "last_action": 1317,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.140497317072004,
+            "attempts": 1
+          },
+          {
+            "first_action": 1318,
+            "last_action": 1424,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.11965733487159,
+            "attempts": 1
+          },
+          {
+            "first_action": 1425,
+            "last_action": 1500,
+            "template": 15,
+            "coverage_delta": 0.0,
+            "yaw_delta_deg": 0.0,
+            "expected_rotation": "CCW",
+            "seconds": 11.260041328612715,
+            "attempts": 1
+          }
+        ]
+      }
+    }
+  ],
+  "control": {
+    "complete": 3,
+    "native": 2,
+    "sustained": 2,
+    "dual": 2
+  },
+  "rua": {
+    "complete": 3,
+    "native": 1,
+    "sustained": 1,
+    "dual": 1
+  },
+  "protocol": {
+    "base": "abd7a3e0d47ed409496ffd0b4895c31eec5a3e68",
+    "runner": "4b4c28dbb0270342d5371f9302aabea1f5804d22",
+    "rng_seed": 0,
+    "layouts": [
+      5,
+      3,
+      2
+    ],
+    "max_actions": 1500,
+    "hz": 25,
+    "coverage_threshold": 0.8,
+    "hold_actions": 10,
+    "arms": [
+      "diverse",
+      "Fast-RUA-4B-SFT + diverse"
+    ],
+    "checkpoint": "Haodong082399/Fast-RUA-4B-SFT",
+    "revision": "80e4eac50d9a9a63e3c828af3ab6b6ec41c4d101",
+    "model_sha256": "9df2b14eab3608b60ad6dbdf07471ec4c2b64304561edd988aeeeb713123aab2",
+    "config_files": {
+      "generation_config.json": "afa48c3c3f7a3e873e82b5e77af288143c5b400d5df39ae4405e40e8e92d9fcb",
+      "tokenizer_config.json": "7488550a894dcf741616126e322ea31d66cf9457b59ec5825f4c7efdced421f8",
+      "chat_template.jinja": "c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041",
+      "tokenizer.json": "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523",
+      "processor_config.json": "bfbc24af59a3e73a9cd0653b8d4ae758dfaec4e3e6c15dfb1c6c8ee8d5683c85",
+      "config.json": "4d4ea499a469baaeb518473ff0e2b1e823697024639a93319219e27c9759336e"
+    },
+    "adapter_sources": {
+      "fast_rua_selector.py": "3b8e0da3529dd89d0b047cccddf6fc9d55ea20bad28d8e662d455243613f639a",
+      "fast_rua_infer.py": "4138ba31da8d1b7275f807df7cf457ac65683d1b38da4f182d213728413cd0a6",
+      "push_skill_policy.py": "7056ce60ba35b9d95d276a140ba5c90cc9ddb051279cb0d2c93990b1cdd42fa8",
+      "server.py": "ca8a50613d3efe6b023944c15710488a4c16868833dd8ac3d83d738f7207898f"
+    },
+    "decoding": "greedy, syntax constrained to all 35 x 3 JSON choices",
+    "GPU": "GPU-0b9f2b02-f653-5a07-7c23-9c8640fa5e62"
+  }
+}
