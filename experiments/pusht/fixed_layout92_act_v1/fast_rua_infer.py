@@ -33,9 +33,24 @@ def main():
     model = Qwen3_5ForConditionalGeneration.from_pretrained(
         args.weights, local_files_only=True, dtype=torch.bfloat16, attn_implementation="sdpa"
     ).to("cuda").eval()
+    # Constrain syntax only. Every template and every signed rotation remains available.
+    prefix_length = inputs.input_ids.shape[1]
+    eos = processor.tokenizer.eos_token_id
+    allowed = {}
+    for idx in range(35):
+        for rotation in ("CW", "CCW", "STILL"):
+            answer = json.dumps(dict(template_id=idx, rotation=rotation), separators=(",", ":"))
+            tokens = processor.tokenizer.encode(answer, add_special_tokens=False)
+            for i, token in enumerate([*tokens, eos]):
+                allowed.setdefault(tuple(tokens[:i]), set()).add(token)
+
+    def valid_tokens(batch_index, ids):
+        return sorted(allowed[tuple(ids[prefix_length:].tolist())])
+
     infer_start = time.monotonic()
     with torch.inference_mode():
-        output = model.generate(**inputs, do_sample=False, max_new_tokens=64, use_cache=True)
+        output = model.generate(**inputs, do_sample=False, max_new_tokens=64, use_cache=True,
+                                prefix_allowed_tokens_fn=valid_tokens, eos_token_id=eos)
     answer = processor.decode(output[0, inputs.input_ids.shape[1]:], skip_special_tokens=True)
     print(json.dumps(dict(answer=answer, tokens=int(inputs.input_ids.shape[1]),
                           inference_seconds=time.monotonic()-infer_start,
