@@ -81,11 +81,17 @@ def main(args):
         protocol.update(action_source="official_hdf5_replay", demo_sha256=replay.sha256, demo_file=replay.path.name, source_frames=replay.length)
     protocol.update(cuda_device=cuda_index, vulkan_device=render_index)
     binding_requested = (evaluation and replay is None) or getattr(args, "checkpoint_dir", None) is not None or getattr(args, "server_protocol", None) is not None
+    first_push_marker = None
     if binding_requested:
         if getattr(args, "checkpoint_dir", None) is None or getattr(args, "server_protocol", None) is None:
             raise ValueError("checkpoint-dir and server-protocol must be supplied together")
         checkpoint_dir = args.checkpoint_dir.resolve()
         server_protocol = json.loads(args.server_protocol.read_text())
+        if server_protocol.get("first_push_probe"):
+            if not evaluation or layout_id != 5 or args.steps != 200 or server_protocol["max_actions"] != 200:
+                raise ValueError("incorrect first-push probe binding")
+            protocol["first_push_probe"] = True
+            first_push_marker = args.server_protocol.resolve().parent / "first_retract_step"
         checkpoint_name = f"policy_{args.checkpoint}.ckpt"
         checkpoint_hash = hashlib.sha256((checkpoint_dir / checkpoint_name).read_bytes()).hexdigest()
         stats_hash = hashlib.sha256((checkpoint_dir / "dataset_stats.pkl").read_bytes()).hexdigest()
@@ -109,10 +115,13 @@ def main(args):
             launcher_args["active_gpu"] = render_index
 
     kit_args = zero_delay_kit_args()
-    if os.environ.get('PUSHT_STREAM_SLOT') == '2':
-        kit_args += (' --/app/livestream/port=49102 --/app/livestream/fixedHostPort=48024'
-                     ' --/app/livestream/minHostPort=48024 --/app/livestream/maxHostPort=48044'
-                     ' --/exts/omni.services.transport.server.http/port=8013')
+    slot = int(os.environ.get("PUSHT_STREAM_SLOT", "0"))
+    if slot >= 2:
+        # Slot 2 retains the ports used by earlier two-stream runs.
+        media = 48024 + 24 * (slot - 2)
+        kit_args += (f" --/app/livestream/port={49100 + slot} --/app/livestream/fixedHostPort={media}"
+                     f" --/app/livestream/minHostPort={media} --/app/livestream/maxHostPort={media + 20}"
+                     f" --/exts/omni.services.transport.server.http/port={8011 + slot}")
     launcher = MappedLauncher({"headless": True, "enable_cameras": True,
                             "device": f"cuda:{cuda_index}", "multi_gpu": False,
                             "kit_args": kit_args})
@@ -170,7 +179,7 @@ def main(args):
         if getattr(args, "verify_layout_file", False):
             env.seed_manager.seed_info[layout_id]["scene_layout"] = str(layout_path)
         env.reset([layout_id])
-        if extended:
+        if extended or first_push_marker is not None:
             assert env.step_lim == 600
             env.step_lim = args.steps
         result["simulator_timeout_actions"] = int(env.step_lim)
@@ -251,12 +260,18 @@ def main(args):
         initial_coverage = target_coverage(initial_t, initial_pad)
         result["coverage_initial"] = initial_coverage
         result["termination_reason"] = "action_budget"
-        for step_index in range(1, args.steps + 1):
+        probe = getattr(args, "snapshot_probe", None)
+        if probe is not None:
+            result["scope"] = "snapshot fidelity diagnostic"
+        action_limit = probe.last_action if probe is not None else args.steps
+        for step_index in range(1, action_limit + 1):
             if env.is_episode_end():
                 result["termination_reason"] = "native_episode_end"
                 break
             row = {"action_index": step_index, "completed": False}
             result["steps"].append(row)
+            if probe is not None:
+                observation = probe.observation(env, step_index, observation)
             row["before"] = snapshot()
             row["sent_cameras"] = capture(observation, "before" if args.steps == 1 else f"step_{step_index:04d}_before", save_images=step_index in {1, 49, 50, 51} and not evaluation)
             row["sent_state"] = {key: array(value).tolist() for key, value in observation["state"].items()}
@@ -370,6 +385,10 @@ def main(args):
             observation = after_obs
             if native_ended:
                 result["termination_reason"] = "native_episode_end"
+                break
+            if first_push_marker is not None and first_push_marker.exists():
+                assert int(first_push_marker.read_text()) == step_index
+                result["termination_reason"] = "first_retract_complete"
                 break
         result["completed_actions"] = sum(row["completed"] for row in result["steps"])
         result["total_physical_steps"] = total_steps

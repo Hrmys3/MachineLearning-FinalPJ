@@ -25,8 +25,10 @@ def verify(run, official, model):
     assert server['local_head']['head_sha256']==digest(model)
     assert cfg['server_protocol_sha256']==digest(run/'server/protocol.json')
     assert sr['ok'] and client['ok'] and client['video_returncode']==0
-    assert server['execution_horizon']==1 and cfg['actions'] in ((1000, 1500) if cfg.get('extended_diagnostic') else (600,))
-    if cfg.get('extended_diagnostic'):
+    probe = cfg.get('first_push_probe',False)
+    assert probe == server.get('first_push_probe',False) and (not probe or cfg['layout']==5)
+    assert server['execution_horizon']==1 and cfg['actions'] in ((200,) if probe else (1000, 1500) if cfg.get('extended_diagnostic') else (600,))
+    if probe or cfg.get('extended_diagnostic'):
         assert client['simulator_timeout_actions']==server['max_actions']==cfg['actions']
     assert server['target_overlap_weights_newest_first']==[.6,.3,.1]
     rows=client['steps']

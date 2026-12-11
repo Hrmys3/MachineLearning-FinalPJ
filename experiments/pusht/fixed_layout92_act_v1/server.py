@@ -158,12 +158,29 @@ def main(args):
                 local = dict(archive)
             if 'push_bank' in local:
                 from push_skill_policy import PushPolicy
-                skills = PushPolicy(local, UPSTREAM.parent/'Assets/Robots/x5/X5A.urdf', args.compact_transit)
+                policy_cls = PushPolicy
+                if args.recover_home:
+                    if args.retract_yaw_gate or args.act_prior_scale != .15 or str(local["skill_mode"]) != "diverse":
+                        raise ValueError("home recovery requires the original diverse pushing policy")
+                    from home_recovery import RecoverableHomePolicy
+                    policy_cls = RecoverableHomePolicy
+                    protocol["recover_home"] = True
+                skills = policy_cls(local, UPSTREAM.parent/'Assets/Robots/x5/X5A.urdf', args.compact_transit,
+                                   act_prior_scale=args.act_prior_scale, retract_yaw_gate=args.retract_yaw_gate)
+                protocol['act_prior_scale'] = args.act_prior_scale
+                if args.first_push_probe:
+                    if (args.max_actions != 200 or not args.evaluation or args.compact_transit
+                            or args.retract_yaw_gate or args.recover_home or str(local["skill_mode"]) != "diverse"):
+                        raise ValueError("first-push probe requires the bounded diverse policy")
+                    protocol['first_push_probe'] = True
+                protocol['retract_yaw_gate'] = args.retract_yaw_gate
                 protocol['compact_transit'] = args.compact_transit
             elif 'retarget_weights' in local:
                 from visual_retarget import VisualRetarget
                 observer = VisualRetarget(local)
             protocol['local_head'] = evidence
+        if (args.first_push_probe or args.act_prior_scale != .15 or args.retract_yaw_gate or args.recover_home) and skills is None:
+            raise ValueError("push interventions require a skill bank")
         overlap_weights = (0.6, 0.3, 0.1)
         if args.overlap_targets:
             protocol['target_overlap_weights_newest_first'] = overlap_weights
@@ -375,7 +392,15 @@ def main(args):
                                 if 'terminal_maps' in local:
                                     components['terminal_xy'] = terminal_xy(local, offset).tolist()
                             if skills is not None:
+                                if args.first_push_probe:
+                                    previous = skills.phase
+                                    skills.act_prior_scale = args.act_prior_scale if previous == "push" else 0.
                                 chunk, components['push_skill'] = skills.targets(chunk)
+                                if args.first_push_probe:
+                                    info = components['push_skill']
+                                    info['prior_applied_scale'] = skills.act_prior_scale
+                                    if previous == "retract" and info["phase"] == "observe" and info["strokes"] == 1:
+                                        (args.output/"first_retract_step").write_text(str(t_before+1))
                             else:
                                 chunk, components['active_center'] = predict(local, anchor, chunk, self.visual, t_before, offset)
                         chunks.appendleft(chunk)
@@ -447,6 +472,10 @@ if __name__ == '__main__':
     parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)
     parser.add_argument('--left-tip-xy-speed', type=float, help='left link8 distal face XY target speed in m/s')
+    parser.add_argument('--act-prior-scale', type=float, choices=(0., .15), default=.15)
+    parser.add_argument('--first-push-probe', action='store_true')
+    parser.add_argument('--recover-home', action='store_true', help='allow a wrist-confirmed replan from home in diverse mode')
+    parser.add_argument('--retract-yaw-gate', action='store_true', help='require near-center yaw alignment before early retract in diverse mode')
     parser.add_argument('--compact-transit', action='store_true', help='shorten free-space transit between learned pushes')
     parser.add_argument('--local-head', type=Path, help='trained observation-conditioned fusion readout')
     parser.add_argument('--arm-speed-limit', type=float, help='maximum per-joint target speed in rad/s')

@@ -8,6 +8,13 @@ fi
 export PUBLIC_IP="$1"
 shift
 export LIVESTREAM=1
-printf '[WebRTC] advertised address=%s; signaling TCP 49100; media UDP 47998\n' "$PUBLIC_IP" >&2
+slot=${PUSHT_STREAM_SLOT:-0}
+signal_port=49100
+media_port=47998
+if ((slot >= 2)); then
+    signal_port=$((49100 + slot))
+    media_port=$((48024 + 24 * (slot - 2)))
+fi
+printf '[WebRTC] advertised address=%s; signaling TCP %s; media UDP %s\n' "$PUBLIC_IP" "$signal_port" "$media_port" >&2
 printf '[WebRTC] host/container port mapping must already be configured; GPU checks remain in the wrapped entry.\n' >&2
 exec "$@"

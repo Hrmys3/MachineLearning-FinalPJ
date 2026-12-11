@@ -7,10 +7,16 @@ from tip_xy import TipXYLimit
 
 
 class PushPolicy:
-    def __init__(self, model, urdf, compact_transit=False):
+    def __init__(self, model, urdf, compact_transit=False, *, act_prior_scale=0.15, retract_yaw_gate=False):
+        if act_prior_scale not in (0.0, 0.15):
+            raise ValueError("act_prior_scale must be 0 or 0.15")
+        self.act_prior_scale = act_prior_scale
+        self.retract_yaw_gate = retract_yaw_gate
         self.compact_transit = compact_transit
         self.model=model
         self.feedback=str(model["skill_mode"])=="feedback"
+        if retract_yaw_gate and str(model["skill_mode"]) != "diverse":
+            raise ValueError("the retract yaw experiment requires the diverse policy")
         self.vision=TablePose(model)
         self.robot=TipXYLimit(urdf,.05)
         self.reset()
@@ -66,6 +72,13 @@ class PushPolicy:
         self.begin=self.block.copy();self.travel=0.;self.strokes+=1
         self.change('above')
 
+    def near_center_yaw_ok(self):
+        if self.feedback:
+            return abs(wrap(self.block[2]-self.pad[2])) < .09
+        if self.retract_yaw_gate:
+            return abs(wrap(self.block[2]-self.pad[2])) < .095
+        return True
+
     def change(self,phase):
         self.phase=phase;self.age=0
 
@@ -108,7 +121,7 @@ class PushPolicy:
                 self.travel+=.002
                 if ((not self.feedback and self.travel>=self.length+.020) or self.age>160 or
                         (self.block is not None and np.linalg.norm(self.block[:2]-self.pad[:2])<.004
-                         and (not self.feedback or abs(wrap(self.block[2]-self.pad[2]))<.09))):
+                         and self.near_center_yaw_ok())):
                     self.change('retract')
             elif self.phase=='retract' and tip[2]>clearance-.011:
                 if np.linalg.norm(self.block[:2]-self.begin[:2])<.004:self.cooldown[self.last_mode]=self.strokes+3
@@ -129,7 +142,7 @@ class PushPolicy:
             jac=np.vstack((jt,.18*world@np.array(axes).T))
             prior=np.clip(base[:,start:start+6]-q,-.06,.06)
             pinv=jac.T@np.linalg.solve(jac@jac.T+.00006*np.eye(6),np.eye(6))
-            update=(pinv@np.r_[dp,.18*dr])+(prior@(np.eye(6)-pinv@jac).T)*.15
+            update=(pinv@np.r_[dp,.18*dr])+(prior@(np.eye(6)-pinv@jac).T)*self.act_prior_scale
             out[:,start:start+6]=np.clip(q+np.clip(update,-.08,.08),*[np.array(self.robot.bounds)[:,i] for i in (0,1)])
             out[:,start+6]=self.grip
         info=dict(phase=self.phase,arm=self.side,mode=self.last_mode,strokes=self.strokes,

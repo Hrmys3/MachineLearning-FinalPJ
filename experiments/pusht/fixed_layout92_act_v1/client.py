@@ -12,8 +12,19 @@ parser.add_argument('--checkpoint-dir',type=Path,default=root/'outputs/pusht/tra
 parser.add_argument('--development-layout', type=int, choices=(*range(10), *range(30,55)))
 parser.add_argument('--official-root', type=Path)
 parser.add_argument('--idle-memory-mib', type=int, choices=(9,64), default=9)
-parser.add_argument('--steps', type=int, choices=(600, 1000, 1500), default=600)
+parser.add_argument('--steps', type=int, choices=(200, 600, 1000, 1500), default=600)
+parser.add_argument('--first-push-probe', action='store_true')
+parser.add_argument('--snapshot-role', choices=('reference', 'restore1', 'restore2'))
 args=parser.parse_args()
+if (args.steps == 200) != args.first_push_probe or (args.first_push_probe and args.development_layout != 5):
+    parser.error('200 actions are reserved for the layout 5 first-push probe')
+probe = None
+if args.snapshot_role:
+    if args.development_layout != 39:
+        parser.error('snapshot fidelity diagnostic requires layout 39')
+    sys.path.insert(0, str(root/'experiments/pusht/home_recovery_v1'))
+    from snapshot_probe import SnapshotProbe
+    probe = SnapshotProbe(args.snapshot_role, args.run.resolve())
 if args.steps != 600 and args.development_layout is None:
     parser.error('extended diagnostics require an official development layout')
 run=args.run.resolve()
@@ -32,6 +43,8 @@ if args.development_layout is not None:
 os.environ['PUSHT_ROBODOJO_ROOT']=str(up)
 server=run/'server'
 protocol=json.loads((server/'protocol.json').read_text())
+if bool(protocol.get('first_push_probe')) != args.first_push_probe or (args.first_push_probe and protocol['max_actions'] != 200):
+    parser.error('first-push client and server binding disagree')
 assert protocol['execution_horizon']==args.execution_horizon
 memory_limit = 9
 if args.share_policy_gpu:
@@ -50,4 +63,4 @@ else:
 port=urlsplit(json.loads((server/'port.json').read_text())['url']).port
 index=int(subprocess.check_output(['nvidia-smi','-i',uuid,'--query-gpu=index','--format=csv,noheader'],text=True))
 main=runpy.run_path(str(expert/'replay_client.py' if args.development_layout is None else root/'scripts/pusht/checks/check_act_eval_link.py'))['main']
-sys.exit(main(Namespace(output=run/'client',gpu_uuid=uuid,device_id=index,isolate_cuda=True,evaluation=True,layout_id=args.development_layout or 0,verify_layout_file=args.development_layout is not None,port=port,steps=args.steps,checkpoint='last',checkpoint_dir=args.checkpoint_dir.resolve(),server_protocol=server/'protocol.json',max_existing_gpu_mib=memory_limit,max_existing_gpu_utilization=0)))
+sys.exit(main(Namespace(snapshot_probe=probe,output=run/'client',gpu_uuid=uuid,device_id=index,isolate_cuda=True,evaluation=True,layout_id=args.development_layout or 0,verify_layout_file=args.development_layout is not None,port=port,steps=args.steps,checkpoint='last',checkpoint_dir=args.checkpoint_dir.resolve(),server_protocol=server/'protocol.json',max_existing_gpu_mib=memory_limit,max_existing_gpu_utilization=0)))

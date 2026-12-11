@@ -121,3 +121,21 @@ cache 只抽取和缓存 train50 训练轨迹的接触窗口。paired 使用固�
 延时诊断在运行 `run_development.sh` 时设置 `PUSHT_EVAL_STEPS=1000` 或 `1500`，默认上限为 600。客户端在本轮官方开发布局重置后将仿真超时同步设为所选上限，保留原生提前终止与连续 10 步覆盖判定。延时回合使用独立目录，按同一条轨迹对照第 600、750、900、1000 步；提前终止后没有新的动作或观测。
 
 当前 diverse 混合策略的数据来源、动作生成过程和两种步数预算的成绩见[训练与推理流程](../../../docs/pusht/DIVERSE_TRAINING_AND_INFERENCE.md)。
+
+ACT 先验消融可给 `run_development.sh` 传入 `--act-prior-scale 0.15`（发布版本）或 `--act-prior-scale 0`。两组均执行两份 ACT。另行测试的 `--retract-yaw-gate` 只改变 diverse 模式下近中心提早撤回的条件。实验分组与判读见[冻结表](../act_prior_ablation_v1/FROZEN_PLAN.md)。多个开发客户端并行时，由调度器为每块卡设置 `PUSHT_STREAM_SLOT`，默认流沿用 TCP 49100、UDP 47998。编号 2 及以上的信令端口为 49100 加编号，首选媒体端口为 48024 加 24 倍的（编号减 2）；各流的实际分配见[并行排期](../act_prior_ablation_v1/PARALLEL_SCHEDULE.md)及每轮元数据。
+
+布局 39 的开发对照可在 diverse 的运行命令末尾加 `--recover-home`。该选项仅在回位期间启用右腕复查。每四个动作检测一次，连续三次可信且估计覆盖不足 78%，同时原三视角规划器也会选择再次推动，才退出回位。两组均使用先验 0.15 和原撤回门槛。启动检查、配对顺序和判断条件见[布局 39 的冻结方案](../home_recovery_v1/PROBE.md)。
+
+快照方法验收使用[独立入口](../home_recovery_v1/run_snapshot.sh)，同卡依次运行布局 39 的未中断参考、两次恢复。比较边界、字段和事前容差见[验收方案](../home_recovery_v1/SNAPSHOT.md)。各运行只执行 127 个动作，计入方法验收，独立于闭环成功率。
+
+布局 5 的[首推试验](../first_push_v1/PLAN.md)使用[独立调度入口](../first_push_v1/run.py)，传入空闲卡 UUID，沿用上面的两个解释器、官方资产与串流环境变量。入口固定先全关、后仅推进开。仅此诊断同时绑定 `--first-push-probe` 与 `PUSHT_EVAL_STEPS=200`，首段完成撤手即停。主终点用完成撤手时的真值位姿误差，详细结果另存，不加入发布版成功率。
+
+### 历史诊断输入与评分复核
+
+[诊断输入清单](../../../configs/pusht/diverse_diagnostic_inputs.json)保留八项文件和八个开发布局／备用布局的 SHA256。其 `artifacts` 逐项复制自实验机 `outputs/pusht/checks/diverse_final20_1500_v1/parameters.yaml` 的同名字段；布局 0、3、5、6、9、35、36、39 的值分别来自发布结果包 `results/layout_<编号>/verified.json` 的 `layout_sha256`，布局 5 另与消融 R05 的原核验记录交叉检查。
+
+- 从[发布附件](https://github.com/Hrmys3/MachineLearning-FinalPJ/releases/tag/pusht-diverse-1500-v1)取得 `pusht-replay.tar.gz`（两份模型、统计量、训练参数、模板，按包内仓库路径解压）及 `pusht-results-20.tar.gz`（发布轨迹核验）。第八项评分协议来自同标签的 `configs/pusht/eval_protocol_v1.yaml`。
+- 官方布局文件来自数据集 `RoboDojo-Benchmark/RoboDojo` 的 revision `1127bda94f172d757386945af3eb3a6754d1a4e6`，路径为 `Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_<编号>.json`。本机同一相对路径位于 `data/pusht/robodojo_assets/1127bda94f17/` 下。将其提供给 `ROBODOJO_ROOT/Assets`，以清单哈希核验。
+- 逐步反事实重放和事前入场证据仍依赖实验机备份。整轮消融使用 `outputs/pusht/checks/act_prior_ablation_v1/replay/summary.json` 及其中五条来源轨迹的 `verified.json`（重放入口 `scripts/pusht/checks/replay_act_prior_commands.py`）。布局 39 的探测、自然重置分别依赖 `outputs/pusht/checks/home_recovery_agreement_v1/summary.json`、`outputs/pusht/eval/snapshot39_fidelity_v2/fidelity.json`。发布包中的精简逐步 CSV 无法代替原始双端记录。
+- 首推历史源码快照漏收 `run_pairs.py`、`run_parallel.py`。同期消融归档 `outputs/pusht/eval/act_prior_ablation_v1/parallel/` 留有两份助手及 `binding.json` 供追溯；首推当次没有独立记录它们的哈希。当前首推入口会将两份助手和输入清单随其他源码一同复制并校验。原快照维持原样。
+- 复核消融时运行 `python experiments/pusht/act_prior_ablation_v1/score_pairs.py outputs/pusht/eval/act_prior_ablation_v1 <新的输出目录>`。新表保留每侧的轮号、状态和已知指标。两侧都有终态但缺完整观测记为 `ended_missing`，仍在等待一侧终态记为 `pending`。空的首次成功步结合该侧状态与是否达标字段解读。

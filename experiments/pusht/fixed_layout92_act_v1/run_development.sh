@@ -1,16 +1,41 @@
 #!/usr/bin/env bash
 # Run from the repository root, with one free GPU and a connected WebRTC client if desired.
 set -euo pipefail
-if [[ $# != 4 && ( $# != 5 || ${5:-} != --compact-transit ) ]]; then
-    echo "usage: bash $0 LAYOUT HEAD_NPZ GPU_UUID NEW_RUN_DIR [--compact-transit]" >&2
+if [[ $# -lt 4 ]]; then
+    echo "usage: bash $0 LAYOUT HEAD_NPZ GPU_UUID NEW_RUN_DIR [--compact-transit] [--act-prior-scale 0|0.15] [--retract-yaw-gate] [--recover-home]" >&2
     exit 2
 fi
 steps=${PUSHT_EVAL_STEPS:-600}
-[[ $steps == 600 || $steps == 1000 || $steps == 1500 ]] || { echo "PUSHT_EVAL_STEPS must be 600, 1000 or 1500" >&2; exit 2; }
 layout=$1
 head_path=$2
 gpu=$3
 run=$4
+shift 4
+options=()
+client_options=()
+local_probe=0
+while (( $# )); do
+    case "$1" in
+        --first-push-probe)
+            local_probe=1
+            options+=("$1"); client_options+=("$1"); shift ;;
+        --snapshot-role)
+            client_options+=("$1" "$2"); shift 2 ;;
+        --act-prior-scale)
+            [[ ${2:-} == 0 || ${2:-} == 0.15 ]] || { echo "expected 0 or 0.15" >&2; exit 2; }
+            options+=("$1" "$2")
+            shift 2 ;;
+        --compact-transit|--retract-yaw-gate|--recover-home)
+            options+=("$1")
+            shift ;;
+        *) echo "unknown option: $1" >&2; exit 2 ;;
+    esac
+done
+if (( local_probe )); then
+    [[ $layout == 5 && $steps == 200 ]] || exit 2
+else
+    [[ $steps == 600 || $steps == 1000 || $steps == 1500 ]] || exit 2
+fi
 : "${ROBODOJO_ROOT:?Set ROBODOJO_ROOT to the official checkout with evaluation assets}"
 : "${PUSHT_STREAM_HOST:?Set PUSHT_STREAM_HOST to the reachable server address}"
 policy_python=${POLICY_PYTHON:-python}
@@ -33,14 +58,14 @@ mkdir "$run"
 OPENBLAS_NUM_THREADS=1 "$policy_python" -u "$exp/server.py" --checkpoint-dir "$absolute" \
     --fuse-residual-dir "$residual" --absolute-weight .75 --overlap-targets --local-head "$head_path" \
     --output "$run/server" --gpu-uuid "$gpu" --execution-horizon 1 --max-existing-gpu-mib 64 \
-    --max-actions "$steps" --evaluation "${@:5}" > "$run/server.log" 2>&1 &
+    --max-actions "$steps" --evaluation "${options[@]}" > "$run/server.log" 2>&1 &
 srv=$!
 trap 'kill -TERM "$srv" 2>/dev/null || true; wait "$srv" || true' EXIT
 while [[ ! -s "$run/server/port.json" ]]; do kill -0 "$srv"; sleep 1; done
 env -u CUDA_VISIBLE_DEVICES bash scripts/pusht/tools/with_webrtc.sh "$PUSHT_STREAM_HOST" \
     "$sim_python" -u "$exp/client.py" "$run" "$gpu" --execution-horizon 1 --share-policy-gpu \
     --checkpoint-dir "$absolute" --idle-memory-mib 64 --development-layout "$layout" \
-    --steps "$steps" --official-root "$ROBODOJO_ROOT" > "$run/client.log" 2>&1
+    "${client_options[@]}" --steps "$steps" --official-root "$ROBODOJO_ROOT" > "$run/client.log" 2>&1
 kill -TERM "$srv"
 wait "$srv"
 trap - EXIT
