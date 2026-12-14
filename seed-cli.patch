@@ -1,0 +1,58 @@
+diff --git a/README.md b/README.md
+index 771aeea..3179ab8 100644
+--- a/README.md
++++ b/README.md
+@@ -129,7 +129,7 @@ ACT_PRETRAINED=1 python scripts/lift/train/train_act_lift.py
+ 
+ `ACT_PRETRAINED=1` 在创建模型时加载 ImageNet 视觉骨干权重；`0` 表示不加载该初始化。训练参数和输出目录统一在 `configs/lift/default.yaml`，也可通过 `--config configs/lift/your_experiment.yaml` 指定配置副本。
+ 
+-训练入口拒绝复用已有输出目录；修改配置中的 `train.output` 开始独立实验。已有基线 checkpoint 不会被覆盖。训练入口支持 `--budget 20|50` 和 `--output DIR` 覆盖YAML，实际值写入训练 `config.json`。例如只新增50条示范模型：
++训练入口拒绝复用已有输出目录；修改配置中的 `train.output` 开始独立实验。已有基线 checkpoint 不会被覆盖。训练入口支持 `--budget 20|50`、`--output DIR` 和 `--seed N` 覆盖YAML，实际值写入训练 `config.json`。例如只新增50条示范模型：
+ 
+ ```bash
+ ACT_PRETRAINED=1 python scripts/lift/train/train_act_lift.py \
+diff --git a/src/mlpj/lift/train/train_act_lift.py b/src/mlpj/lift/train/train_act_lift.py
+index 9bd493f..64c3688 100644
+--- a/src/mlpj/lift/train/train_act_lift.py
++++ b/src/mlpj/lift/train/train_act_lift.py
+@@ -103,12 +103,15 @@ def parse_training_config():
+     parser.add_argument("--config", type=Path, default=Path("configs/lift/default.yaml"))
+     parser.add_argument("--budget", type=int, choices=[20, 50], help="训练示范条数；覆盖train.budget")
+     parser.add_argument("--output", type=Path, help="新训练输出目录；覆盖train.output")
++    parser.add_argument("--seed", type=int, help="训练随机种子；覆盖train.seed")
+     cli = parser.parse_args()
+     config = load_config(cli.config)
+     if cli.budget is not None:
+         config['train']['budget'] = cli.budget
+     if cli.output is not None:
+         config['train']['output'] = str(cli.output)
++    if cli.seed is not None:
++        config['train']['seed'] = cli.seed
+     return config
+ 
+ 
+diff --git a/tests/lift/test_training_cli.py b/tests/lift/test_training_cli.py
+index 85a9bdf..22f8934 100644
+--- a/tests/lift/test_training_cli.py
++++ b/tests/lift/test_training_cli.py
+@@ -21,6 +21,20 @@ class TrainingCliTests(unittest.TestCase):
+         original['train'].update(budget=50, output='outputs/lift/new_cli_test')
+         self.assertEqual(config, original)
+ 
++    def test_seed_override(self):
++        original = load_config()
++        with patch.object(sys, 'argv', ['train', '--seed', '43']):
++            config = parse_training_config()
++        self.assertEqual(config['train']['seed'], 43)
++        original['train'].update(seed=43)
++        self.assertEqual(config, original)
++
++    def test_invalid_seed(self):
++        with patch.object(sys, 'argv', ['train', '--seed', 'abc']):
++            with self.assertRaises(SystemExit) as caught:
++                parse_training_config()
++        self.assertEqual(caught.exception.code, 2)
++
+     def test_invalid_budget(self):
+         with patch.object(sys, 'argv', ['train', '--budget', '30']):
+             with self.assertRaises(SystemExit) as caught:

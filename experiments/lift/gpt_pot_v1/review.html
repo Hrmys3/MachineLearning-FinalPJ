@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>双臂端锅越障 · 逐步回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1421;color:#e9f0fa;font:16px/1.55 system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:24px}
+header,nav,.line,.control,.stats{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:15px}h1{font-size:25px;margin:0}h2{font-size:17px;font-weight:600;margin:0}
+small,.label{color:#a6b9d0;font-size:14px}b,output{font-family:monospace;font-variant-numeric:tabular-nums}
+b{font-size:22px;font-weight:500}output{color:#71ecce;font-size:17px}
+.layout{display:grid;grid-template-columns:1.07fr 1fr;gap:22px}
+img{width:100%;display:block;border-radius:10px}
+aside{display:flex;flex-direction:column;gap:13px}
+section,.stats,nav{background:#14243a;border-radius:12px;padding:15px 18px}
+.stats>div{flex:1}.stats small{display:block}canvas{display:block;width:100%;height:auto}
+#tray{width:44%;margin-right:5%}.tray{display:flex;align-items:center;margin-top:8px}
+#readings{flex:1}.ball{line-height:2.1;display:flex;gap:5px;justify-content:space-between}
+#readings small{display:block}#readings b{font-size:16px}
+#curve{cursor:crosshair;touch-action:none}.hint{font-size:13px;margin:9px 0;color:#a6b9d0}
+.control{margin:15px 0}input{width:100%;min-width:60px;accent-color:#72e6c5;cursor:pointer}
+button,select{font:inherit;font-size:14px;border-radius:7px;color:inherit;background:#223854;border:1px solid #365571;padding:7px 11px;cursor:pointer;white-space:nowrap}
+button:hover,button:focus-visible,button[aria-current=true]{background:#285867;border-color:#69e5ca}
+#play{background:#71ecce;color:#0b1421;font-weight:bold;border:0}nav{flex-wrap:wrap;justify-content:flex-start;padding:12px}
+a{color:#9edbff}footer{margin-top:13px;display:flex;gap:18px;font-size:14px}
+@media(max-width:820px){.layout{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}main{padding:14px}.stats b{font-size:17px}.stats small{font-size:12px}.control{gap:5px}button,select{padding:6px}}
+</style>
+<main>
+<header><div><small>PANDA × 2　 /　 Lv.4　 /　 20 Hz</small><h1>双臂端锅越障</h1></div><output id="clock"></output></header>
+<div class="layout">
+<div><img id="frame" width="640" style="aspect-ratio:1" alt="外景与俯视图，下方为绿把手和蓝把手两侧的腕部视角">
+<div class="control"><button id="play">播放</button><input type="range" min="0" id="seek" aria-label="选择控制步"><select id="speed" aria-label="回放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option></select></div>
+</div>
+<aside>
+<div class="stats"><div><small>锅底离桌 / mm</small><b id="height"></b></div><div><small>锅体倾角 / °</small><b id="tilt"></b></div><div><small>落点误差 / mm</small><b id="error"></b></div></div>
+<section><div class="line"><h2>锅底高度</h2><small>虚线为 100 mm 抬升门槛</small></div>
+<canvas id="curve" width="940" height="270"></canvas><small id="contact"></small></section>
+<section><div class="line"><h2>球在锅内的轨迹</h2><output id="kept"></output></div>
+<div class="tray"><canvas id="tray" width="414" height="414"></canvas><div id="readings"></div></div>
+<div class="hint">俯视锅内腔，边长 120 mm。曲线为相对锅体的运动轨迹，数值为相对初始球心的水平位移。</div></section>
+</aside>
+</div>
+<nav id="markers" aria-label="关键步骤"></nav>
+<div class="hint">可拖动时间轴、点击高度曲线或用左右方向键逐步查看。画面来自仿真记录，数据由事后测量得到。桌面软接触可能产生微小负高度。</div>
+<footer><a href="replay.mp4">完整录像</a><a href="steps.csv">逐步数据</a><a href="result.json">验收结果</a></footer>
+</main>
+<script>
+const {rows,result,markers}=__DATA__;
+const $=id=>document.getElementById(id), last=result.steps, slider=$('seek'), curve=$('curve'), tray=$('tray');
+let step=0, timer=null;
+slider.max=last;
+const pen=curve.getContext('2d'), ctx=tray.getContext('2d');
+const px=i=>72+846*i/Math.max(1,last), py=h=>201-h;
+function path(c,points,color,width=4) {
+  c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.strokeStyle=color;c.lineWidth=width;c.stroke();
+}
+function plot() {
+  pen.clearRect(0,0,940,270);pen.font='24px monospace';pen.fillStyle='#a6b9d0';
+  for(const h of [0,100,150]){
+    pen.fillText(String(h),5,py(h)+8);pen.setLineDash(h===100?[10,8]:[]);
+    path(pen,[[72,py(h)],[918,py(h)]],h===100?'#ffcf84':'#38506a',2);
+  }
+  for(let i=0;i<=last;i+=50)pen.fillText(i,px(i)-18,255);
+  path(pen,rows.map((r,i)=>[px(i),py(r.height_mm)]),'#547193',5);
+  path(pen,rows.slice(0,step+1).map((r,i)=>[px(i),py(r.height_mm)]),'#72e6c5',5);
+  path(pen,[[px(step),15],[px(step),218]],'#fff',2);
+  pen.beginPath();pen.arc(px(step),py(rows[step].height_mm),9,0,Math.PI*2);pen.fillStyle='#fff';pen.fill();
+}
+function show(i){
+  step=Math.max(0,Math.min(last,i));slider.value=step;const r=rows[step];
+  $('frame').src='frames/'+String(step).padStart(4,'0')+'.png';
+  $('clock').textContent='STEP '+step+' / '+last+'    ·    '+(step/20).toFixed(2)+' s';
+  $('height').textContent=r.height_mm.toFixed(2);$('tilt').textContent=r.tilt_deg.toFixed(3);$('error').textContent=r.goal_error_mm.toFixed(2);
+  $('contact').textContent='双指接触把手　'+(r.a_grasp&&r.b_grasp?'双臂':r.a_grasp?'绿侧':r.b_grasp?'蓝侧':'无')+'　 /　连续高位 '+r.high_streak+' 步';
+  $('kept').textContent=r.balls_inside+' / 3';
+  plot();
+  ctx.fillStyle='#28374c';ctx.fillRect(9,9,396,396);ctx.strokeStyle='#9db3cc';ctx.lineWidth=3;ctx.strokeRect(9,9,396,396);
+  $('readings').replaceChildren();
+  ['#ffc44e','#60d9ff','#a4eb67'].forEach((color,k)=>{
+    const pos=a=>[207-3.3*a['ball'+k+'_x_mm'],207+3.3*a['ball'+k+'_y_mm']];
+    const [x,y]=pos(r),[x0,y0]=pos(rows[0]);
+    ctx.beginPath();ctx.arc(x,y,52.8,0,Math.PI*2);ctx.fillStyle=color+'48';ctx.fill();ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke();
+    path(ctx,rows.slice(0,step+1).map(pos),color,5);
+    ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();
+    const line=document.createElement('div');line.className='ball';line.style.color=color;
+    line.innerHTML=['黄球','蓝球','绿球'][k]+'<b>'+(Math.hypot(x-x0,y-y0)/3.3).toFixed(1)+' mm</b>';
+    $('readings').append(line);
+  });
+  [...$('markers').children].forEach((b,j)=>b.setAttribute('aria-current',step>=markers[j][0] && (!markers[j+1]||step<markers[j+1][0])));
+}
+function pause(){clearInterval(timer);timer=null;$('play').textContent='播放'}
+function seek(i){pause();show(i)}
+function play(){
+  if(timer!==null)return pause();if(step===last)show(0);
+  $('play').textContent='暂停';timer=setInterval(()=>{show(step+1);if(step===last)pause()},50/Number($('speed').value));
+}
+for(const [s,name] of markers){const b=document.createElement('button');b.textContent=s+'  '+name;b.onclick=()=>seek(s);$('markers').append(b)}
+$('play').onclick=play;
+slider.oninput=()=>seek(+slider.value);
+$('speed').onchange=()=>{if(timer!==null){pause();play()}};
+curve.onclick=e=>seek(Math.round(((e.offsetX/curve.clientWidth)*940-72)*last/846));
+document.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();seek(step+(e.key==='ArrowRight'?1:-1))}};
+show(markers.find(([s,n])=>n==='障碍中线')?.[0]||0);
+</script>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双臂倾倒 · 触底瞬间</title>
+<style>
+*{box-sizing:border-box}body{background:#101e2a;color:#e7f0f5;margin:0 auto;max-width:1300px;padding:3vw;font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+b,output{color:#7ce4ce}b{letter-spacing:2px;font-size:14px}h1{font-size:clamp(22px,3vw,34px);margin:6px 0}h2{font-size:22px;margin:0}
+p{color:#b6c9d8;margin:8px 0 20px}output{font:600 26px monospace}
+nav,section{background:#192f40;border:1px solid #2e495d;border-radius:16px;padding:18px}
+input{accent-color:#7ce4ce;flex:1;min-width:160px}button{font:inherit;color:inherit;cursor:pointer;background:#29485e;border:none;padding:7px 13px;border-radius:9px}
+button:hover{background:#35617d}#play{background:#7ce4ce;color:#102332;font-weight:600}main{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0}
+section{min-width:0}svg{width:100%;display:block;margin:12px auto}small{color:#b6c9d8;font-size:14px}.bottom{display:grid;grid-template-columns:34% 1fr;gap:12px;align-items:center}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:clamp(13px,1.3vw,17px)}th{font-weight:400;color:#b6c9d8}td,th{padding:7px 0;border-bottom:1px solid #305064}td:first-child,th:first-child{text-align:left}
+@media(max-width:890px){main{grid-template-columns:1fr}nav{position:sticky;top:4px;z-index:1}nav,section{padding:12px}nav{gap:6px}button{font-size:14px}input{order:5;flex-basis:100%}}
+</style>
+<header><div><b>LEVEL 07　 /　 MOVING POUR</b><h1>球落进箱子后，为什么会碰到桌面？</h1></div><output id="time"></output></header>
+<p>两个方案共用一条时间轴。拖动滑块，或用左右方向键每次移动 2 毫秒。点下方的最小值可跳到对应时刻。</p>
+<nav><button id="play">慢放 × 1/40</button><input aria-label="物理子步" id="slider" type="range" min="0" step="1"><button id="prev">−2 ms</button><button id="next">+2 ms</button></nav>
+<main></main>
+<p>曲线显示球底离桌面的距离，放大到接触附近的 −5 至 35 mm。箱底上表面高出桌面 13 mm。负值代表仿真中球与桌面几何重叠。俯视图以接收箱中心为原点，空心圆标记首次触底位置，实心圆为当前投影。接触状态直接取自仿真记录。</p>
+<script>
+const {start,series}=__DATA__;
+const el=id=>document.getElementById(id), slider=el('slider'), colors=['#ffc255','#52caff','#adf273'], balls=['黄','蓝','绿'];
+const last=series[0].rows.length-1, point=i=>38+474*i/last, height=z=>182-4*z, sec=i=>((i+start)*.002).toFixed(3);
+slider.max=last;
+const svg=(w,h,s)=>'<svg viewBox="0 0 '+w+' '+h+'" fill="#b6c9d8" font-size="14">'+s+'</svg>';
+function panel({rows,hits},k){
+  const gaps=rows.map(row=>Math.min(...row.map(b=>b[2]))), min=Math.min(...gaps), idx=gaps.indexOf(min);
+  const title=['首轮 · 高位倾倒','调整后 · 低位倾倒'][k];
+  let s='<rect x="38" y="182" width="474" height="20" fill="#753e4b" opacity=".58"/>';
+  for(const z of [0,13,30]){
+    const y=height(z);
+    s+='<text x="28" y="'+(y+5)+'" text-anchor="end">'+z+'</text><path d="M38 '+y+'h474" stroke="'+(z===0?'#fc9e95':'#678599')+'" stroke-dasharray="5 4"/>';
+  }
+  s+='<text x="43" y="123">箱底上表面</text><text x="43" y="176">桌面</text>';
+  for(let n=0;n<=4;n++){
+    const i=Math.round(n*last/4);
+    s+='<text x="'+point(i)+'" y="224" text-anchor="middle">'+sec(i)+'</text>';
+  }
+  s+='<defs><clipPath id="plot'+k+'"><rect x="38" y="42" width="474" height="160"/></clipPath></defs>';
+  for(let j=0;j<3;j++){
+    const pts=rows.map((row,i)=>point(i)+','+height(row[j][2])).join(' ');
+    s+='<polyline points="'+pts+'" clip-path="url(#plot'+k+')" fill="none" stroke="'+colors[j]+'" stroke-width="2.2"/>';
+  }
+  s+='<path id="pointer'+k+'" d="M0 36V202" stroke="white" opacity=".8"/>';
+  s+='<text x="4" y="19">球底离桌高度 / mm</text><text x="510" y="19" text-anchor="end">时间 / s</text>';
+  const circles=hits.map((t,j)=>{
+    const [x,y]=rows[t][j];
+    return '<circle cx="'+x+'" cy="'+(-y)+'" stroke="'+colors[j]+'" r="16" fill="none" stroke-width="2"/><circle r="16" id="dot'+k+j+'" fill="'+colors[j]+'"/>';
+  }).join('');
+  const bin=svg(220,242,'<g transform="translate(110 121)"><rect x="-100" y="-110" width="200" height="220" fill="#102333" stroke="#5ba8ad" stroke-width="6"/><path d="M-100 0H100M0 -110V110" stroke="#3f626b"/>'+circles+'</g>');
+  const table=balls.map((name,j)=>'<tr><td style="color:'+colors[j]+'">'+name+'球</td><td id="z'+k+j+'"></td><td id="contact'+k+j+'"></td></tr>').join('');
+  return '<section><div class="row"><h2>'+title+'</h2><button data-index="'+idx+'" style="color:'+(min<0?'#ffa097':'#7ce4ce')+'">最低 '+min.toFixed(2)+' mm</button></div>'+
+    svg(546,231,s)+'<div class="bottom">'+bin+'<table><tr><th>俯视</th><th>距桌 / mm</th><th>接触</th></tr>'+table+'</table></div></section>';
+}
+document.querySelector('main').innerHTML=series.map(panel).join('');
+let interval=null;
+function show(i){
+  i=Math.max(0,Math.min(i,last));slider.value=i;el('time').textContent=sec(i)+' s';
+  series.forEach(({rows},k)=>{
+    el('pointer'+k).setAttribute('transform','translate('+point(i)+' 0)');
+    rows[i].forEach(([x,y,z,floor,table],j)=>{
+      el('dot'+k+j).setAttribute('transform','translate('+x+' '+(-y)+')');
+      el('z'+k+j).textContent=z.toFixed(2);
+      el('contact'+k+j).textContent=table?(floor?'箱底和桌面':'桌面'):(floor?'箱底':'无');
+      el('contact'+k+j).style.color=table?'#ffa097':'inherit';
+    });
+  });
+}
+function stop(){clearInterval(interval);interval=null;el('play').textContent='慢放 × 1/40'}
+function jump(i){stop();show(i)}
+slider.oninput=()=>jump(+slider.value);
+el('prev').onclick=()=>jump(+slider.value-1);
+el('next').onclick=()=>jump(+slider.value+1);
+document.querySelectorAll('[data-index]').forEach(b=>b.onclick=()=>jump(+b.dataset.index));
+document.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();jump(+slider.value+(e.key==='ArrowLeft'?-1:1))}};
+el('play').onclick=()=>{
+  if(interval!==null)return stop();
+  if(+slider.value===last)show(0);
+  el('play').textContent='暂停';
+  interval=setInterval(()=>{show(+slider.value+1);if(+slider.value===last)stop()},80);
+};
+document.querySelector('[data-index]').click();
+</script>
+</html>

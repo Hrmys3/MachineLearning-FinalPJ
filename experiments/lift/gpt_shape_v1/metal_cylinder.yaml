@@ -1,0 +1,9 @@
+# GPT-Direct v1. The external session supplies one 5 x 7 action block at a time.
+random_set:
+  path: data/lift/gpt_shape_v1/metal_cylinder.hdf5
+  count: 100
+  seed: 20261103
+episode_id: 0
+steps: 100
+execution_horizon: 5
+control_freq: 20

@@ -319,3 +319,31 @@ python scripts/lift/eval/analyze_phase_diagnostics.py \
 ```
 
 分析生成预测夹爪热图、闭合偏移与物理时序图及 `summary.json`，并核对记录动作与实际执行动作一致。可选 `--reference` 逐字段检查与历史CSV及result的一致性，不传则只分析当前记录。按失败现象选择的子集用于诊断，不能据其计算总体成功率；诊断开销也不能作为推理速度结论。
+
+## GPT-Direct 交互仿真
+
+在已注册源码包且能使用双相机的 Lift 环境中，准备 `data/lift/object_dev100_v1/box.hdf5` 和同名 JSON 清单。运行以下命令后，仿真等待外部会话从标准输入逐次提交 5×7 动作矩阵。每次提交前查看输出目录中 `episode_0000/observations/NNN/pair.png` 和 `robot_state.json`，当前回放为 `episode_0000/rollout.gif`。完整运行需要提交 20 个动作块。命令本身不调用在线模型。
+
+```bash
+MUJOCO_GL=glfw python scripts/lift/eval/run_gpt_lift.py --output outputs/lift/gpt_interactive_example
+```
+
+参见[交互格式](experiments/lift/gpt_direct_v1/PROMPT.md)和[离线评分及双机位重放方法](experiments/lift/gpt_direct_v1/PROTOCOL.md)。
+
+可通过 `--config` 选择小圆柱或大球体的交互配置，参见[初态生成与双视角重放命令](experiments/lift/gpt_shape_v1/REPORT.md#复现)。
+
+方形螺母装配使用独立的 `NutAssemblySquare` 入口，每轮需提交 40 个动作块。参见[交互、物理重放与视频生成命令](experiments/lift/gpt_nut_square_v1/REPORT.md#复查与运行)。
+
+组装挂架并悬挂扳手使用独立的 `ToolHang` 入口，每轮需提交 100 个动作块。参见[运行与验证方法](experiments/lift/gpt_tool_hang_v1/REPORT.md#运行与验证)。
+
+双臂销孔装配使用 `TwoArmPegInHole` 入口，两台 Panda 各接收 6 维动作，每轮提交 32 组 5×12 动作。参见[交互与物理子步复查](experiments/lift/gpt_two_arm_peg_v1/REPORT.md#运行与复查)。
+
+双臂开盖、分拣与空中交接使用 `TwoArmTransport` 入口。每 5 步查看全景、俯视与两路腕部画面，提交一组 5×14 动作，每轮共 80 组。参见[交互、视频生成与接触复查](experiments/lift/gpt_transport_v1/REPORT.md#运行与复查)。
+
+双臂端锅越障使用基于 `TwoArmLift` 扩展的 `PotCarry` 场景，锅内放置三颗自由滚动的球。每轮 70 组 5×14 动作，参见[运行、重放与评分方法](experiments/lift/gpt_pot_v1/REPORT.md#运行与复查)。
+
+双臂向移动箱倾倒使用 `MovingPour` 场景。每轮 60 组 5×14 动作，可以交互控制，也可以按已记录的动作重放两种投放高度。参见[运行、视频和触底对照](experiments/lift/gpt_pour_v1/REPORT.md#运行与复查)。
+
+双臂向三个移动箱分色倾倒使用 `ColorPour` 场景。每轮重放 360 步双臂动作，可对照球的滚动阻力、翻腕节奏与抬腕高度。参见[评测、逐步核验与同步慢放](experiments/lift/gpt_sort_v1/REPORT.md#运行与复查)。
+
+单臂动态视觉分拣使用 `VisualSort` 场景。Panda 根据俯视 RGB 和自身状态选取方块、跟踪同色移动箱、放置和重试。用 `--seed` 生成初态，`--shift` 模拟短暂的相机偏移。参见[在线控制、视觉决策重放与评测视频](experiments/lift/gpt_vision_sort_v1/REPORT.md#运行与复查)。
