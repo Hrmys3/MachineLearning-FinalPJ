@@ -1,0 +1,19 @@
+# 角关节使用 rad，平移使用 m。base 为复核起点，标定参数单独保存。
+base: &base
+  arm_kv: 40.0
+  jaw_kv: 100.0
+  armature: 0.01
+  table_mu: 0.45
+  tip_mu: 0.6
+  contact_time: 0.02
+  cone: pyramidal
+  impratio: 1
+calibrated:
+  <<: *base
+  arm_kv: 49.5
+  cone: elliptic
+  contact_time: 0.01
+  impratio: 25
+  jaw_kv: 105
+  table_mu: 0.7
+  tip_mu: 0.9

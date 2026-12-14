@@ -63,6 +63,8 @@ ACT_PRETRAINED=0 python scripts/lift/checks/test_act_model.py
 
 ## Push-T 环境检查
 
+本地双 X5 的 [MuJoCo 环境与实发命令回放](docs/pusht/MUJOCO.md)支持无相机物理检查和[三路 RGB 标定](docs/pusht/MUJOCO_CAMERAS.md)。下文使用 RoboDojo 的 Isaac Sim 入口。
+
 Push-T使用独立的仿真环境，版本及限制见 [Push-T环境要求](env/pusht/README.md)。准备固定版本的第三方源码、设备补丁、官方资产和本地X5规划配置后，可以运行固定布局的重置、稳定性和原生关节伺服检查。
 
 先检查GPU实时空闲，将物理编号和完整UUID填入以下占位参数，并使用新的输出目录：
@@ -87,6 +89,8 @@ python scripts/pusht/checks/check_policy_transport.py --output outputs/pusht/che
 真实Isaac EvalEnv与独立本机假策略的单步联通检查，使用`scripts/pusht/checks/serve_dummy_policy.py`和`scripts/pusht/checks/check_eval_link.py`，双进程命令、GPU守卫及结果范围见同一说明文档；它不代表完整评测或模型训练。
 
 ## Push-T 示范与 ACT 数据接口
+
+[历史 ACT 离线对照](docs/pusht/MUJOCO_ACT_OFFLINE.md)说明如何核对既有推理记录、生成同姿态图像对，并比较不同相机输入下的动作预测。
 
 官方数据来自 `RoboDojo-Benchmark/RoboDojo`，版本固定为 `1127bda94f172d757386945af3eb3a6754d1a4e6`。原始示范位于 `data/pusht/robodojo_demos/1127bda94f17/data/RoboDojo/push_T/arx_x5/data/`；固定划分在 `configs/pusht/splits_v1.json`，训练20条嵌套于50条，验证集和保留测试集各20条。
 

@@ -1,5 +1,17 @@
 # Push-T 项目交接
 
+## 2026-12-14 历史 ACT 离线对照
+
+[离线方法和结果](docs/pusht/MUJOCO_ACT_OFFLINE.md)使用 train50_absolute_early_b8_v1 的 best 权重、配套统计和训练时的末层 Decoder 补丁。补丁只应用于独立快照。复算 20 个首帧，对照 550 个历史动作，最大绝对误差 7.16×10⁻⁷ 以内。10 个开发布局首帧三路替换后的关节预测差为 0.04226 rad。fixed92 的 373 帧首步关节误差从原图 0.06661 rad 增至 MuJoCo 0.15746 rad。头部视角变化影响最明显，布局 04 的预测主导臂随之改变。五条训练池示范仅作源域诊断。
+
+新产物位于 `outputs/pusht/mj_act_{dev,pairs,offline,summary}_v1/`，汇总目录保存逐帧表、图表及统计。33 项测试通过。未训练、未进行模型闭环、未动测试布局。若继续视觉适配，建议保留同姿态对照，优先检查头部图像，同时保留跨布局接触偏差这一独立限制。
+
+## 2026-12-14 双 X5 的 MuJoCo 标定
+
+WSL 分支 `pusht_mojoco`，基线 `226c63d`。按[本机环境与复核说明](docs/pusht/MUJOCO.md)使用本地资产、归档实发指令及日志。原有 Isaac Sim 与 Lift 入口保留。WSL 中迁入的 1257 个资源文件已逐一双端校验并释放 F 盘源副本，按项目相对路径在 WSL 中查找。移动清单和校验依据见 `outputs/pusht/migration_20261214_v1/`，组员原始 ZIP 保留。三条 NPZ 和来源记录在 `data/pusht/teacher_commands/`。
+
+`outputs/pusht/mj_replay_v3/` 保存两套参数、六条实发轨迹的完整物理回放。仅使用 05 标定，05 最终覆盖 83.52%，连续 48 步，04、09、fixed92 分别为 0%、0%、35.07%。09 有翻转，跨布局接触仍存在较大偏差。接触穿透和 192 组敏感性结果见 `outputs/pusht/mj_contacts_v1/`。不要将结果视为模型闭环成绩或 Isaac Sim 原生成功。三相机几何、配对图和 05 完整动态回放见 `mujoco_cameras_v3` 与 `mj_replay_video_v3`。本次停在历史 ACT 离线对照之前，未加载模型、未训练、未使用测试布局。后续如获授权，须先区分首层与末层 Decoder 语义并核对配套统计量。
+
 ## 当前接手入口（2026-12-05）
 
 官方示范路线已完成固定划分训练和开发闭环。[训练说明](docs/pusht/DATA_AND_ACT.md)列出数据规模、首层/末层权重及验证误差；[评测协议](docs/pusht/EVAL_PROTOCOL.md)区分逐步执行、模型重预测和计划分母。
