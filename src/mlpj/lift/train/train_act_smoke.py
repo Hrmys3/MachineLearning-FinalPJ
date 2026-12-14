@@ -6,9 +6,9 @@ from pathlib import Path as _ProjectPath
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
 
+import argparse
 import json
 import random
-import sys
 from pathlib import Path
 
 import h5py
@@ -17,12 +17,8 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import Dataset, DataLoader
 
-root = Path("third_party/lift/act_lift").resolve()
-sys.path.insert(0, str(root))
-sys.path.insert(0, str(root / "detr"))
-
-from detr.main import get_args_parser
-from detr.models import build_ACT_model
+from mlpj.lift.act_model import build_lift_model, get_args_parser
+from mlpj.lift.config import add_decoder_argument, load_config
 
 BASE = Path("data/lift/lift_act")
 CAMERAS = ["agentview", "robot0_eye_in_hand"]
@@ -84,6 +80,13 @@ def masked_l1(prediction, actions, is_pad):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path("outputs/lift/act_smoke"),
+                        help="短训练专用的新输出目录")
+    add_decoder_argument(parser, default=load_config()['model']['decoder_output_layer'])
+    cli = parser.parse_args()
+    output = cli.output
+    output.mkdir(parents=True, exist_ok=False)
     random.seed(42)
     np.random.seed(42)
     torch.manual_seed(42)
@@ -91,6 +94,8 @@ def main():
 
     splits = json.loads((BASE / "splits.json").read_text())
     stats = json.loads((BASE / "stats_train_20.json").read_text())
+    if stats["episode_ids"] != splits["train_20"]:
+        raise ValueError("短训练示范与统计量编号不匹配，请先复核示范划分")
 
     train = LiftDataset(splits["train_20"], stats)
     valid = LiftDataset(splits["valid"], stats)
@@ -104,7 +109,7 @@ def main():
     )
 
     args = get_args_parser().parse_args([
-        "--ckpt_dir", "outputs/lift/act_smoke",
+        "--ckpt_dir", str(output),
         "--policy_class", "ACT",
         "--task_name", "lift",
         "--seed", "42",
@@ -116,10 +121,11 @@ def main():
     args.dim_feedforward = 1024
     args.enc_layers = 4
     args.dec_layers = 4
+    args.decoder_output_layer = cli.decoder_output_layer
     args.nheads = 8
     args.backbone = "resnet18"
 
-    model = build_ACT_model(args).cuda()
+    model = build_lift_model(args).cuda()
     optimizer = torch.optim.AdamW([
         {
             "params": [
@@ -190,11 +196,10 @@ def main():
             element_count += mask.sum().item()
 
     validation_l1 = error_sum / element_count
-    output = Path("outputs/lift/act_smoke")
-    output.mkdir(parents=True, exist_ok=True)
     torch.save({
         "model": model.state_dict(),
         "model_args": vars(args),
+        "decoder_output_layer": model.decoder_output_layer,
         "stats": stats,
         "camera_names": CAMERAS,
         "image_size": [128, 128],
@@ -202,6 +207,7 @@ def main():
         "train_episode_ids": splits["train_20"],
         "valid_episode_ids": splits["valid"],
         "steps": 100,
+        "training_seed": 42,
         "validation_l1": validation_l1,
     }, output / "checkpoint.pt")
 

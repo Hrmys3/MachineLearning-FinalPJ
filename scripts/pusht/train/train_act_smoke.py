@@ -11,7 +11,10 @@ import subprocess
 import sys
 import time
 
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder, decoder_source, pinned_revision
+
 parser = argparse.ArgumentParser()
+add_decoder_argument(parser, training=True)
 parser.add_argument("--gpu-uuid", required=True)
 parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--updates", type=int, default=20)
@@ -59,6 +62,8 @@ def log_event(value):
 
 
 try:
+    revision = pinned_revision(upstream)
+    source = decoder_source(upstream)
     torch.set_num_threads(4)
     weight = Path(torch.hub.get_dir()) / "checkpoints/resnet18-f37072fd.pth"
     if not weight.is_file():
@@ -68,7 +73,7 @@ try:
     sources.mkdir()
     shutil.copy2(__file__, sources / "train_act_smoke.py")
     source_hashes = {}
-    for name in ("act_data.py", "act_dataset.py", "act_training.py"):
+    for name in ("decoder.py", "act_data.py", "act_dataset.py", "act_training.py"):
         path = ROOT / "src/mlpj/pusht" / name
         shutil.copy2(path, sources / name)
         source_hashes[name] = sha256(path)
@@ -112,6 +117,7 @@ try:
     for key, value in overrides.items():
         setattr(cfg, key, value)
 
+    diff = subprocess.check_output(["git", "diff", "HEAD"], cwd=upstream)
     parameters = {
         "scope": "diagnostic only; episodes 0 and 1 remain in formal training pool",
         "updates": args.updates,
@@ -134,16 +140,15 @@ try:
         "head": subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True,
         ).strip(),
-        "xpolicylab_head": subprocess.check_output(
-            ["git", "rev-parse", "HEAD"], cwd=upstream, text=True,
-        ).strip(),
+        "decoder_output_layer": args.decoder_output_layer,
+        "decoder_source": source,
+        "xpolicylab_diff_sha256": hashlib.sha256(diff).hexdigest(),
+        "xpolicylab_head": revision,
     }
     (out / "parameters.yaml").write_text(
         yaml.safe_dump(parameters, allow_unicode=True, sort_keys=False)
     )
-    (sources / "xpolicylab.diff").write_text(subprocess.check_output(
-        ["git", "diff", "HEAD"], cwd=upstream, text=True,
-    ))
+    (sources / "xpolicylab.diff").write_bytes(diff)
 
     # 读取实时占用后才允许初始化CUDA。
     assert not torch.cuda.is_initialized()
@@ -164,6 +169,7 @@ try:
     torch.manual_seed(0)
     torch.cuda.reset_peak_memory_stats()
     policy = ACTPolicy(overrides, model_cfg=cfg)
+    configure_decoder(policy.model, args.decoder_output_layer)
     optimizer = policy.configure_optimizers()
     rng = np.random.default_rng(0)
 
@@ -246,6 +252,7 @@ try:
     torch.cuda.empty_cache()
 
     restored = ACTPolicy(overrides, model_cfg=cfg)
+    configure_decoder(restored.model, args.decoder_output_layer)
     restored.load_state_dict(torch.load(
         out / "policy_last.ckpt", map_location="cpu", weights_only=True,
     ))
@@ -263,6 +270,10 @@ try:
         initial_diagnostic_val=initial_val,
         final_diagnostic_val=val_metrics,
         checkpoint_reload_max_error=(prediction - reference).abs().max().item(),
+        decoder_output_layer=args.decoder_output_layer,
+        parameters_sha256=sha256(out / "parameters.yaml"),
+        stats_sha256=sha256(out / "dataset_stats.pkl"),
+        best_checkpoint_sha256=sha256(out / "policy_best.ckpt"),
         checkpoint_sha256=sha256(out / "policy_last.ckpt"),
         prediction_shape=list(prediction.shape),
         peak_allocated_mib=torch.cuda.max_memory_allocated() / 1024**2,

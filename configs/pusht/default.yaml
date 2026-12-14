@@ -1,0 +1,3 @@
+# 仅用于新建 Push-T ACT 模型。加载已有权重时，推理按训练目录核对层号。
+model:
+  decoder_output_layer: -1  # -1 末层（默认），0 首层。命令行覆盖：--decoder-output-layer -1 或 0

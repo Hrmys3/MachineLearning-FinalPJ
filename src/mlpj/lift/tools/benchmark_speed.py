@@ -12,7 +12,7 @@ import time
 
 from mlpj.common.paths import PROJECT_ROOT as ROOT
 os.chdir(ROOT)
-from mlpj.lift.config import load_config
+from mlpj.lift.config import load_config, set_training_output
 import yaml
 
 TRAIN = {'baseline', 'cache', 'workers', 'amp', 'compile', 'fast'}
@@ -109,7 +109,7 @@ def main():
             path = args.output/f'{name}_{repeat+1:02d}'
             if args.kind == 'train':
                 config['train']['updates'] = args.updates
-                config['train']['output'] = str(path)
+                set_training_output(config, path)
             else:
                 config['eval']['episode_limit'] = args.episodes
             config_path = path.with_suffix('.yaml')

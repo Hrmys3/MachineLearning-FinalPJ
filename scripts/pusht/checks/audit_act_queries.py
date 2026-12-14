@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+from mlpj.pusht.decoder import add_decoder_argument, audit_layer, configure_decoder
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -22,26 +24,30 @@ def sha(path):
 
 def main(args):
     out = args.output.resolve()
-    out.mkdir(parents=True, exist_ok=False)
     os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu_uuid
     os.environ['ACT_ACTION_DIM'] = '14'
     up = ROOT/'third_party/pusht/RoboDojo/XPolicyLab'
     sys.path[:0] = [str(ROOT/'src'), str(up/'policy/ACT'), str(up)]
+    import yaml
+    run = args.run_dir.resolve()
+    frozen = yaml.safe_load((run/'parameters.yaml').read_text())
+    decoder_output_layer = audit_layer(run, frozen, args.decoder_output_layer)
+
     import numpy as np
     import torch
-    import yaml
     from detr.act_policy import ACTPolicy
     from mlpj.pusht.act_data import load_joint_episodes
     from mlpj.pusht.act_dataset import PushTACTDataset
-    run = args.run_dir.resolve()
-    frozen = yaml.safe_load((run/'parameters.yaml').read_text())
+    out.mkdir(parents=True, exist_ok=False)
     assert all(i in frozen['train_episode_ids'] for i in (79,93))
     base = ROOT/'data/pusht/robodojo_demos/1127bda94f17/data/RoboDojo/push_T/arx_x5/data'
     paths = [Path(__file__), run/'parameters.yaml', run/'dataset_stats.pkl',run/'policy_best.ckpt',
              up/'policy/ACT/detr/models/transformer.py',up/'policy/ACT/detr/models/detr_vae.py',
              ROOT/'src/mlpj/pusht/act_data.py',ROOT/'src/mlpj/pusht/act_dataset.py',
+             ROOT/'src/mlpj/pusht/decoder.py',
              *(base/f'episode_{i:07d}.hdf5' for i in (79,93))]
     record = {'sha256':{str(p.relative_to(ROOT)):sha(p) for p in paths},'seed':0,'timestep':0,
+              'decoder_output_layer':decoder_output_layer,
               'gpu_uuid':args.gpu_uuid,'samples':{},'scope':'query interventions, z=0, train50 best'}
     shutil.copy2(__file__,out/'audit_act_queries.py')
     with (run/'dataset_stats.pkl').open('rb') as f:stats=pickle.load(f)
@@ -57,6 +63,7 @@ def main(args):
     loaded=policy.load_state_dict(torch.load(run/'policy_best.ckpt',map_location='cuda:0',weights_only=True))
     record['load_state_dict']=str(loaded)
     net=policy.model
+    configure_decoder(net, decoder_output_layer)
     original=net.query_embed.weight.detach().clone()
     q=original.cpu().numpy()
     distance=np.linalg.norm(q[:,None]-q[None,:],axis=-1);distance[np.eye(50,dtype=bool)]=np.inf
@@ -115,6 +122,7 @@ def main(args):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--run-dir',type=Path,required=True)
+    add_decoder_argument(p)
     p.add_argument('--gpu-uuid',required=True)
     p.add_argument('--output',type=Path,required=True)
     main(p.parse_args())

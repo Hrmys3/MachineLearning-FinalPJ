@@ -1,6 +1,5 @@
 """Fit a local linear Cartesian retargeting head from counterfactual expert targets."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import sys
@@ -13,24 +12,20 @@ from local_head import basis, features, vision
 from tip_xy import TipXYLimit
 from visual_retarget import VisualRetarget, wrist_frame
 
+from fixed92_paths import EPISODE_92, EXPERT_RUN as expert, ROOT as root, ROBODOJO as up, digest
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--base',type=Path,required=True)
 parser.add_argument('--output',type=Path,required=True)
 args = parser.parse_args()
-root=Path.cwd()
-up=Path('/home/catlab/ml-ws/MachineLearning-FinalPJ/third_party/pusht/RoboDojo')
 sys.path.insert(0,str(up))
 from XPolicyLab.utils.process_data import decode_image_bit
 
-def digest(path):
-    with path.open('rb') as f:
-        return hashlib.file_digest(f,'sha256').hexdigest()
 
 with np.load(args.base/'head.npz') as f: model=dict(f)
 report=json.loads((args.base/'report.json').read_text())
 assert model['state_anchor']==0 and report['head_sha256']==digest(args.base/'head.npz')
-source=next((up.parents[2]/'data/pusht/robodojo_demos').glob('*/data/RoboDojo/push_T/arx_x5/data/episode_0000092.hdf5'))
-with h5py.File(source) as f:
+with h5py.File(EPISODE_92) as f:
     keys=('cam_head','cam_left_wrist')
     model['intrinsics']=np.stack([f[f'vision/{k}/intrinsic_matrix'][:] for k in keys])
     model['head_camera']=f['vision/cam_head/extrinsic_matrix'][0]
@@ -38,7 +33,6 @@ with h5py.File(source) as f:
     for t in [10,100,200]:
         np.testing.assert_allclose(wrist_frame(f['state/left_ee_poses'][t])@model['wrist_camera'],
                                    f['vision/cam_left_wrist/extrinsic_matrix'][t],atol=1e-5)
-expert=root/'outputs/pusht/checks/push92_expert_aujnbr8m'
 rows=[r for line in (expert/'replay/step_events.jsonl').open() if (r:=json.loads(line))['completed']]
 objects=np.array([r['before']['objects']['t'][:2] for r in rows])
 moving=np.flatnonzero(np.linalg.norm(np.diff(objects,axis=0),axis=1)>.0004)
@@ -91,7 +85,7 @@ weights=np.linalg.solve(design.T@design+.002*np.eye(design.shape[1]),design.T@ja
 model.update(retarget_weights=weights.reshape(-1,3,6,3),windows=np.array(windows),reference_pose=np.array(refs))
 args.output.mkdir(parents=True,exist_ok=False)
 path=args.output/'head.npz';np.savez(path,**model)
-report.update(parent_sha256=report['head_sha256'],head_sha256=digest(path),calibration_sha256=digest(source),
+report.update(parent_sha256=report['head_sha256'],head_sha256=digest(path),calibration_sha256=digest(EPISODE_92),
               windows=model['windows'].tolist(),reference_pose=model['reference_pose'].tolist(),
               retarget_source={p.name:digest(p) for p in [Path(__file__),Path(__file__).with_name('visual_retarget.py')]})
 (args.output/'report.json').write_text(json.dumps(report,indent=2)+'\n')

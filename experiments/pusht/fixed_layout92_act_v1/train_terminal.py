@@ -1,17 +1,13 @@
 """Fit a small last-stroke inverse response from completed development rollouts."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from fixed92_paths import EXPERT_RUN, digest
 from tip_xy import TipXYLimit
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def tip_position(row):
@@ -120,7 +116,7 @@ def main():
         coef[0] = [0., model['depth_mean']]
     with np.load('outputs/pusht/checks/fixed92_fusion_offline_v1/predictions.npz') as f:
         targets = f['target']
-    robot = TipXYLimit(Path('outputs/pusht/checks/push92_expert_aujnbr8m/upstream/Assets/Robots/x5/X5A.urdf'), .05)
+    robot = TipXYLimit(EXPERT_RUN/'upstream/Assets/Robots/x5/X5A.urdf', .05)
     initial = json.loads((args.runs[0]/'client/result.json').read_text())['steps'][0]['sent_state']
     world = Rotation.from_quat(np.roll(initial['left_ee_pose'][3:],-1)).as_matrix() @ robot.fk(initial['left_arm_joint_state'])[1].T
     maps = np.zeros((len(targets),6,2))

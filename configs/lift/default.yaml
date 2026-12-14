@@ -20,14 +20,13 @@ eval:
   metric_hold_seconds: 2.0
   hold_position_gain: 1.0
   hold_rotation_gain: 1.0
-  checkpoint: outputs/lift/act_lift20_candidate/checkpoint.pt  # 评测CLI：--checkpoint PATH
+  checkpoint: null          # null 自动使用 train.output/checkpoint.pt；评测CLI：--checkpoint PATH 优先
+  decoder_output_layer: null  # null 跟随权重，历史未标注权重取首层；评测CLI：--decoder-output-layer 0|-1 仅校验
   precision: fp32           # amp_fp16 / amp_bf16需另验证成功率
   inference_mode: true
   compile_model: false      # opt-in，首次编译开销计入总时间
   num_workers: 2            # 同时运行的GPU评测worker，先比较1与2
   episodes_per_worker: 10   # >1复用模型；环境每轮重建，定期重启隔离故障
-  precision: fp32
-  compile_model: false
   phase_diagnostics: false  # 评测CLI：--phase-diagnostics；只记录，不改变控制
   episode_ids: null  # 评测CLI：--episode-ids 11,56；实际初态编号，不能与episode_limit同时使用
   episode_limit: null       # 测速可取前N个固定初态，不改变冻结集本身；仅测速CLI：--episodes N（默认10，覆盖此值）
@@ -37,6 +36,7 @@ model:
   dim_feedforward: 1024
   enc_layers: 4
   dec_layers: 4
+  decoder_output_layer: 0  # 0 首层（Lift 历史配置），-1 末层；训练/一键CLI：--decoder-output-layer 0|-1，切换需重训
   nheads: 8
   backbone: resnet18
   dropout: 0.1

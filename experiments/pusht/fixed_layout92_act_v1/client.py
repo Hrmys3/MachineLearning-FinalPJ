@@ -1,8 +1,8 @@
-import sys,hashlib,json,subprocess,os,runpy
+import sys,json,subprocess,os,runpy
 from pathlib import Path
 from argparse import ArgumentParser, Namespace
 from urllib.parse import urlsplit
-root=Path.cwd()
+from fixed92_paths import EXPERT_RUN as expert, ROBODOJO, ROOT as root, digest
 parser=ArgumentParser()
 parser.add_argument('run',type=Path)
 parser.add_argument('gpu_uuid')
@@ -29,12 +29,13 @@ if args.steps != 600 and args.development_layout is None:
     parser.error('extended diagnostics require an official development layout')
 run=args.run.resolve()
 uuid=args.gpu_uuid
-expert=root/'outputs/pusht/checks/push92_expert_aujnbr8m'
-up=expert/'upstream'
-layout=up/'Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_0.json'
-manifest=json.loads((root/'data/pusht/fixed_layout92_expert_v1/manifest.json').read_text())
-assert hashlib.sha256(layout.read_bytes()).hexdigest()==manifest['layout_sha256']
-if args.development_layout is not None:
+if args.development_layout is None:
+    up=expert/'upstream'
+    layout=up/'Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_0.json'
+    manifest=json.loads((root/'data/pusht/fixed_layout92_expert_v1/manifest.json').read_text())
+    if digest(layout) != manifest['layout_sha256']:
+        raise ValueError('fixed92 layout differs from the expert manifest')
+else:
     if args.official_root is None:
         parser.error('--official-root required for official development layout')
     up = args.official_root.resolve()
@@ -62,5 +63,12 @@ else:
     assert protocol['gpu_uuid']!=uuid
 port=urlsplit(json.loads((server/'port.json').read_text())['url']).port
 index=int(subprocess.check_output(['nvidia-smi','-i',uuid,'--query-gpu=index','--format=csv,noheader'],text=True))
-main=runpy.run_path(str(expert/'replay_client.py' if args.development_layout is None else root/'scripts/pusht/checks/check_act_eval_link.py'))['main']
-sys.exit(main(Namespace(snapshot_probe=probe,output=run/'client',gpu_uuid=uuid,device_id=index,isolate_cuda=True,evaluation=True,layout_id=args.development_layout or 0,verify_layout_file=args.development_layout is not None,port=port,steps=args.steps,checkpoint='last',checkpoint_dir=args.checkpoint_dir.resolve(),server_protocol=server/'protocol.json',max_existing_gpu_mib=memory_limit,max_existing_gpu_utilization=0)))
+main=runpy.run_path(str(root/'scripts/pusht/checks/check_act_eval_link.py'))['main']
+sys.exit(main(Namespace(
+    snapshot_probe=probe, output=run/'client', gpu_uuid=uuid, device_id=index, isolate_cuda=True,
+    evaluation=True, layout_id=args.development_layout or 0, verify_layout_file=True,
+    upstream_checkout=ROBODOJO if args.development_layout is None else up,
+    port=port, steps=args.steps, checkpoint='last', checkpoint_dir=args.checkpoint_dir.resolve(),
+    server_protocol=server/'protocol.json', max_existing_gpu_mib=memory_limit,
+    max_existing_gpu_utilization=0,
+)))

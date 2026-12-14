@@ -13,8 +13,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-import robosuite as suite
-from robosuite.controllers import load_composite_controller_config
+from mlpj.lift.experts.output import prepare_output
 
 
 def print_pose_diagnostics(obs, controller):
@@ -170,6 +169,10 @@ def run_episode(env, seed, controller):
 
 
 def main():
+    output = prepare_output(Path(__file__).stem).output
+    import robosuite as suite
+    from robosuite.controllers import load_composite_controller_config
+
     controller = load_composite_controller_config(
         controller="BASIC", robot="Panda"
     )
@@ -198,16 +201,13 @@ def main():
             print(f"\nEpisode seed={seed}")
             result = run_episode(env, seed, controller)
             results.append(result)
-            checkpoint = Path("outputs/lift/lift_aligned_eval50_results.json")
-            checkpoint.parent.mkdir(exist_ok=True)
+            checkpoint = output / "lift_aligned_eval50_results.json"
             checkpoint.write_text(
                 json.dumps(results, indent=2), encoding="utf-8"
             )
 
             print(json.dumps(result, indent=2))
 
-        output = Path("outputs/lift")
-        output.mkdir(exist_ok=True)
         path = output / "lift_aligned_eval50_results.json"
         path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 

@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 
+from mlpj.pusht.decoder import add_decoder_argument, audit_layer, configure_decoder
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -22,21 +24,23 @@ def sha(p):
 
 def main(args):
     out = args.output.resolve()
-    out.mkdir(parents=True, exist_ok=False)
     os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu_uuid
     os.environ['ACT_ACTION_DIM'] = '14'
     up = ROOT / 'third_party/pusht/RoboDojo/XPolicyLab'
     sys.path[:0] = [str(ROOT / 'src'), str(up / 'policy/ACT'), str(up)]
+    import yaml
+    run = args.run_dir.resolve()
+    frozen = yaml.safe_load((run / 'parameters.yaml').read_text())
+    decoder_output_layer = audit_layer(run, frozen, args.decoder_output_layer)
+
     import numpy as np
     import torch
-    import yaml
     from torchvision.transforms import Normalize
     from detr.act_policy import ACTPolicy
     from mlpj.pusht.act_data import load_joint_episodes, slice_action_chunk
     from mlpj.pusht.act_dataset import PushTACTDataset
 
-    run = args.run_dir.resolve()
-    frozen = yaml.safe_load((run / 'parameters.yaml').read_text())
+    out.mkdir(parents=True, exist_ok=False)
     ids = frozen['train_episode_ids']
     base = ROOT / 'data/pusht/robodojo_demos/1127bda94f17/data/RoboDojo/push_T/arx_x5/data'
     episodes = load_joint_episodes(base, ids)
@@ -44,8 +48,10 @@ def main(args):
         stats = pickle.load(f)
     shutil.copy2(__file__, out / Path(__file__).name)
     source_paths = [run / 'parameters.yaml', run / 'dataset_stats.pkl', run / 'policy_best.ckpt',
+                    ROOT / 'src/mlpj/pusht/decoder.py',
                     up / 'policy/ACT/detr/models/detr_vae.py', up / 'policy/ACT/detr/models/transformer.py']
     record = {'seed': 0, 'sha256': {str(p.relative_to(ROOT)): sha(p) for p in source_paths},
+              'decoder_output_layer': decoder_output_layer,
               'data_sha256': {str(i): sha(base / f'episode_{i:07d}.hdf5') for i in ids},
               'train_ids': ids, 'joint_order': ['left_arm_1..6', 'left_gripper', 'right_arm_1..6', 'right_gripper']}
     all_actions = np.concatenate([episodes[i][1] for i in ids])
@@ -79,6 +85,7 @@ def main(args):
     policy = ACTPolicy(cfg, model_cfg=type('Config', (), cfg)()).cuda().eval()
     policy.load_state_dict(torch.load(run / 'policy_best.ckpt', map_location='cuda:0', weights_only=True))
     net = policy.model
+    configure_decoder(net, decoder_output_layer)
     norm = Normalize([.485,.456,.406],[.229,.224,.225])
 
     def encode(q, a, mask):
@@ -150,6 +157,7 @@ def main(args):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--run-dir',type=Path,required=True)
+    add_decoder_argument(p)
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--gpu-uuid',required=True)
     main(p.parse_args())

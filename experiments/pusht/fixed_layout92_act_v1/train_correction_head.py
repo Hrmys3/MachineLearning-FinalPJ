@@ -1,11 +1,12 @@
 import argparse
-import hashlib
 import json
 import pickle
 from pathlib import Path
 import torch
 from torch import nn
 import numpy as np
+
+from fixed92_paths import digest
 
 parser = argparse.ArgumentParser(description='Fit the fixed-layout ACT correction head from frozen features.')
 parser.add_argument('--output', required=True, type=Path)
@@ -16,9 +17,6 @@ out.mkdir(parents=True, exist_ok=False)
 base = Path('outputs/pusht/train/fixed92_fit_v1')
 cache = args.cache
 report = json.loads((cache/'report.json').read_text())
-def digest(path):
-    with path.open('rb') as f:
-        return hashlib.file_digest(f, 'sha256').hexdigest()
 
 assert report['ok'] and digest(cache/'correction_cache.npz') == report['cache_sha256']
 assert digest(base/'dataset_stats.pkl') == report['stats_sha256']

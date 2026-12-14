@@ -9,8 +9,11 @@ import subprocess
 import sys
 import tempfile
 
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--gpu-uuid", required=True)
+add_decoder_argument(parser, training=True)
 args = parser.parse_args()
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,13 +33,16 @@ from mlpj.pusht.act_data import (
 )
 from mlpj.pusht.act_dataset import PushTACTDataset
 
+checks = ROOT / "outputs/pusht/checks"
+checks.mkdir(parents=True, exist_ok=True)
 out = Path(tempfile.mkdtemp(
-    prefix="act_batch_", dir=ROOT / "outputs/pusht/checks",
+    prefix="act_batch_", dir=checks,
 ))
 record = {
     "ok": False,
     "scope": "one diagnostic batch; one optimizer update",
     "gpu_uuid": args.gpu_uuid,
+    "decoder_output_layer": args.decoder_output_layer,
     "episode": 0,
     "timestep": 12,
     "stats_episode_ids": [0, 1],
@@ -56,7 +62,7 @@ try:
         ["git", "rev-parse", "HEAD"], text=True,
     ).strip()
     record["source_sha256"] = {}
-    for name in ("act_data.py", "act_dataset.py"):
+    for name in ("act_data.py", "act_dataset.py", "decoder.py"):
         source = ROOT / "src/mlpj/pusht" / name
         shutil.copy2(source, out / name)
         record["source_sha256"][name] = hashlib.sha256(
@@ -107,6 +113,7 @@ try:
     torch.manual_seed(0)
     torch.cuda.reset_peak_memory_stats()
     policy = ACTPolicy(overrides, model_cfg=cfg)
+    configure_decoder(policy.model, args.decoder_output_layer)
     optimizer = policy.configure_optimizers()
     images, qpos, actions, mask = [
         value.unsqueeze(0).cuda()

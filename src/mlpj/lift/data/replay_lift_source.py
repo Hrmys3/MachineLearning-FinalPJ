@@ -6,12 +6,12 @@ from pathlib import Path as _ProjectPath
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
 
+import argparse
 import json
 from pathlib import Path
 
 import h5py
 import numpy as np
-import robosuite as suite
 
 
 SOURCE = Path(
@@ -24,6 +24,14 @@ def decode(value):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path("outputs/lift/source_replay_results.json"),
+                        help="新的 JSON 结果文件")
+    output = parser.parse_args().output
+    if output.exists():
+        raise FileExistsError(f"{output} 已存在，请用 --output 选择新文件")
+    import robosuite as suite
+
     env = None
     results = []
 
@@ -85,9 +93,9 @@ def main():
                 results.append(result)
                 print(json.dumps(result, indent=2), flush=True)
 
-        output = Path("outputs/lift/source_replay_results.json")
-        output.parent.mkdir(exist_ok=True)
-        output.write_text(json.dumps(results, indent=2), encoding="utf-8")
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with output.open("x", encoding="utf-8") as stream:
+            json.dump(results, stream, indent=2)
         print("Saved:", output.resolve())
 
     finally:

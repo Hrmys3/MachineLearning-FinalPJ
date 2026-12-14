@@ -11,12 +11,10 @@ from pathlib import Path
 import subprocess
 import sys
 import traceback
-import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 UPSTREAM = Path(os.environ.get("PUSHT_ROBODOJO_ROOT", ROOT / "third_party/pusht/RoboDojo")).resolve()
 sys.path[:0] = [str(UPSTREAM), str(UPSTREAM / "XPolicyLab"), str(ROOT / "src")]
-from mlpj.pusht.coverage import CoverageTracker, target_coverage
 from mlpj.pusht.eval_outcome import classify_outcome
 
 
@@ -36,17 +34,24 @@ def check_gpu(args):
         raise ValueError("selected GPU UUID mismatch or card not idle")
 
 
-def main(args):
+def main(args, *, final_test=False):
     evaluation = getattr(args, "evaluation", False)
     layout_id = getattr(args, "layout_id", 0)
     extended = evaluation and getattr(args, "verify_layout_file", False) and args.steps in (1000, 1500)
     if not extended and not 1 <= args.steps <= (600 if evaluation else 51):
         raise ValueError("invalid action budget")
-    if evaluation and layout_id not in range(10) and not (extended and layout_id in range(30,55)):
+    if final_test:
+        if not evaluation or layout_id not in range(10, 30) or args.steps != 600 or args.checkpoint != "best":
+            raise ValueError("final test requires layouts 10..29, 600 actions and best checkpoint")
+        args.verify_layout_file = True
+    elif evaluation and layout_id not in range(10) and not (extended and layout_id in range(30,55)):
         raise ValueError("this entry accepts development layouts 0..9 only")
     args.output = args.output.resolve()
     args.output.mkdir(parents=True, exist_ok=False)
     check_gpu(args)
+    import yaml
+    from mlpj.pusht.coverage import CoverageTracker, target_coverage
+
     isolate_cuda = getattr(args, "isolate_cuda", False)
     cuda_index = args.device_id
     render_index = args.device_id
@@ -72,14 +77,17 @@ def main(args):
     protocol = {"max_existing_gpu_mib": getattr(args, "max_existing_gpu_mib", 9), "max_existing_gpu_utilization": getattr(args, "max_existing_gpu_utilization", 0), "cuda_isolated": isolate_cuda, "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"), "task": "push_T", "layout": layout_id, "physical_gpu": args.device_id,
                 "gpu_uuid": args.gpu_uuid, "port": args.port, "actions": args.steps, "extended_diagnostic": extended,
                 "head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-                "upstream_diff": subprocess.check_output(["git", "diff"], cwd=UPSTREAM, text=True),
+                "upstream_diff": subprocess.check_output(["git", "diff"], cwd=getattr(args, "upstream_checkout", UPSTREAM), text=True),
                 "layout_sha256": hashlib.sha256(layout_path.read_bytes()).hexdigest(),
                 "coverage_protocol_sha256": hashlib.sha256((args.output / "eval_protocol_v1.yaml").read_bytes()).hexdigest(),
                 "coverage_source_sha256": hashlib.sha256((ROOT / "src/mlpj/pusht/coverage.py").read_bytes()).hexdigest()}
     replay = getattr(args, "demo_replay", None)
     if replay is not None:
-        protocol.update(action_source="official_hdf5_replay", demo_sha256=replay.sha256, demo_file=replay.path.name, source_frames=replay.length)
+        protocol.update(action_source=getattr(replay, "action_source", "official_hdf5_replay"),
+                        demo_sha256=replay.sha256, demo_file=replay.path.name, source_frames=replay.length)
     protocol.update(cuda_device=cuda_index, vulkan_device=render_index)
+    if final_test:
+        protocol.update(layout_set="final_test", plan_sha256=hashlib.sha256(args.final_plan.read_bytes()).hexdigest())
     binding_requested = (evaluation and replay is None) or getattr(args, "checkpoint_dir", None) is not None or getattr(args, "server_protocol", None) is not None
     first_push_marker = None
     if binding_requested:
@@ -87,6 +95,13 @@ def main(args):
             raise ValueError("checkpoint-dir and server-protocol must be supplied together")
         checkpoint_dir = args.checkpoint_dir.resolve()
         server_protocol = json.loads(args.server_protocol.read_text())
+        training_path = checkpoint_dir / "parameters.yaml"
+        training = yaml.safe_load(training_path.read_text())
+        from mlpj.pusht.decoder import training_layer
+        if server_protocol.get("decoder_output_layer") is None:
+            raise ValueError("missing policy server Decoder layer, restart the server with the project entrypoint")
+        protocol["decoder_output_layer"] = training_layer(
+            checkpoint_dir, training, server_protocol["decoder_output_layer"])
         if server_protocol.get("first_push_probe"):
             if not evaluation or layout_id != 5 or args.steps != 200 or server_protocol["max_actions"] != 200:
                 raise ValueError("incorrect first-push probe binding")
@@ -130,6 +145,8 @@ def main(args):
     result = {"ok": False, "scope": ("single development layout evaluation" if evaluation else
               "bounded real ACT WebSocket rollout; not task success evaluation"),
               "layout_id": layout_id, "planned_actions": args.steps, "steps": []}
+    if final_test:
+        result["scope"] = "final test layout evaluation"
     video = None
     video_log = None
     video_frames = 0
@@ -175,9 +192,10 @@ def main(args):
             from unittest.mock import patch
             with patch("src.eval_client.eval_env.WsModelClient", return_value=replay):
                 env = create_eval_env(cfg, app)
-            result["scope"] = "official demonstration open-loop replay"
+            result["scope"] = getattr(replay, "scope", "official demonstration open-loop replay")
         if getattr(args, "verify_layout_file", False):
-            env.seed_manager.seed_info[layout_id]["scene_layout"] = str(layout_path)
+            # 上游按现有文件排序后重新编号。只准备某一组布局时也应按文件名选择。
+            env.seed_manager.seed_info.setdefault(layout_id, {})["scene_layout"] = str(layout_path)
         env.reset([layout_id])
         if extended or first_push_marker is not None:
             assert env.step_lim == 600
@@ -255,6 +273,8 @@ def main(args):
                         abs(np.dot(pose[3:], spec['default_ori'])) < .999):
                     raise RuntimeError('reset pose disagrees with frozen layout')
         cov = coverage_cfg["coverage"]
+        if replay is not None and hasattr(replay, "bind_snapshot"):
+            replay.bind_snapshot(snapshot)
         tracker = CoverageTracker(initial_t[2], cov["threshold"], cov["consecutive_actions"],
                                   cov["require_no_lift_above_initial_m"])
         initial_coverage = target_coverage(initial_t, initial_pad)

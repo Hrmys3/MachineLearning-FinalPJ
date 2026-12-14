@@ -1,6 +1,5 @@
 """Fit an RBF action readout on frozen fixed92 ACT predictions using CPU ridge regression."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -10,6 +9,8 @@ import h5py
 import numpy as np
 from local_head import CAMERAS, basis, features, vision
 
+from fixed92_paths import ROOT as root, ROBODOJO as up, digest
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--phase-scale', type=float, default=0, help='optional elapsed actions per feature unit')
@@ -18,17 +19,12 @@ parser.add_argument('--state-anchor', type=float, default=1.0,
 args = parser.parse_args()
 if not 0 <= args.state_anchor <= 1 or args.phase_scale < 0:
     parser.error('state anchor must be in [0,1] and phase scale nonnegative')
-root = Path.cwd()
-up = Path('/home/catlab/ml-ws/MachineLearning-FinalPJ/third_party/pusht/RoboDojo')
 sys.path.insert(0, str(up))
 from XPolicyLab.utils.process_data import decode_image_bit
 
 base = root/'outputs/pusht/checks/fixed92_fusion_offline_v1'
 demo = root/'data/pusht/fixed_layout92_expert_v1/episode_0000000.hdf5'
 ref = json.loads((base/'report.json').read_text())
-def digest(path):
-    with path.open('rb') as f:
-        return hashlib.file_digest(f, 'sha256').hexdigest()
 assert digest(demo)==ref['demo_sha256']
 args.output.mkdir(parents=True, exist_ok=False)
 with np.load(base/'predictions.npz') as cache:

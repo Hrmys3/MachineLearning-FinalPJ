@@ -1,4 +1,4 @@
-"""按冻结协议评测一个Push-T开发布局，保留全部计划轮次与失败记录。"""
+"""按冻结协议评测一个 Push-T 开发布局 0–9，保留失败记录。"""
 
 import argparse
 import json
@@ -7,9 +7,7 @@ import sys
 import traceback
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts/pusht/checks"))
-
-from check_act_eval_link import main
+sys.path[:0] = [str(ROOT / "scripts/pusht/checks"), str(ROOT / "src")]
 
 
 if __name__ == "__main__":
@@ -25,14 +23,22 @@ if __name__ == "__main__":
     parser.add_argument("--checkpoint-dir", type=Path, required=True)
     parser.add_argument("--checkpoint", choices=("best", "last"), default="best")
     parser.add_argument("--server-protocol", type=Path, required=True)
+    parser.add_argument("--final-plan", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.device_id < 0 or not 1 <= args.port <= 65535:
         parser.error("invalid GPU index or port")
+    if args.final_plan is None and args.layout_id not in range(10):
+        parser.error("single-layout evaluation is restricted to development layouts 0..9")
     args.steps = 600
     args.evaluation = True
+    args.verify_layout_file = True
     already_exists = args.output.exists()
     try:
-        raise SystemExit(main(args))
+        from check_act_eval_link import main
+        if args.final_plan is not None:
+            from mlpj.pusht.eval_batch import validate_final_client
+            validate_final_client(args)
+        raise SystemExit(main(args, final_test=args.final_plan is not None))
     except Exception as exc:
         if not already_exists and args.output.is_dir() and not (args.output / "result.json").exists():
             (args.output / "result.json").write_text(json.dumps({

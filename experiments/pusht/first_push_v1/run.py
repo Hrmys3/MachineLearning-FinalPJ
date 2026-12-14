@@ -45,7 +45,7 @@ def main():
     assets = binding["artifacts"]
     assert all(digest(ROOT/k)==v for k,v in assets.items())
     assert gpu in dict(idle_devices()).values() and ports_free(endpoints(slot))
-    suite.mkdir(exist_ok=False)
+    suite.mkdir(parents=True, exist_ok=False)
     hashes = freeze_sources(suite, manifest)
     orders=[("off","0"),("push_only","0.15")]
     env=dict(os.environ,PUSHT_EVAL_STEPS="200",PUSHT_STREAM_SLOT=str(slot))

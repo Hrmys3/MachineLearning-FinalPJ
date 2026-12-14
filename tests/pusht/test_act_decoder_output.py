@@ -8,6 +8,7 @@ sys.path.insert(0, str(ROOT/'third_party/pusht/RoboDojo/XPolicyLab/policy/ACT'))
 
 import torch
 from torch import nn
+from mlpj.pusht.decoder import configure_decoder
 from detr.models.detr_vae import DETRVAE
 from detr.models.transformer import Transformer, TransformerEncoder, TransformerEncoderLayer
 
@@ -20,36 +21,46 @@ class TinyBackbone(nn.Module):
 
 
 class DecoderOutputTest(unittest.TestCase):
-    def test_final_layer_and_all_layer_gradients(self):
+    def test_selection_and_gradients(self):
+        self.addCleanup(torch.set_num_threads, torch.get_num_threads())
         torch.set_num_threads(2)
-        for vision in (True,):
+        for selected in (0, -1):
             for intermediate in (True, False):
-                with self.subTest(vision=vision, intermediate=intermediate):
+                with self.subTest(selected=selected, intermediate=intermediate):
                     torch.manual_seed(7)
                     transformer = Transformer(d_model=16, nhead=4, num_encoder_layers=1,
                         num_decoder_layers=7, dim_feedforward=32, dropout=0,
                         return_intermediate_dec=intermediate)
-                    encoder = TransformerEncoder(TransformerEncoderLayer(16,4,32,0),1)
-                    model = DETRVAE([TinyBackbone()] if vision else None,
-                        transformer, encoder, 14, 5, ['camera']).eval()
-                    captured = {}
-                    def transformer_hook(_module, _inputs, output):
-                        captured['layers'] = output
-                    def head_hook(_module, inputs):
-                        captured['head'] = inputs[0]
-                    transformer.register_forward_hook(transformer_hook)
-                    model.action_head.register_forward_pre_hook(head_hook)
-                    qpos = torch.randn(1,14)
-                    actions = torch.randn(1,5,14)
-                    prediction, _, _ = model(qpos,torch.randn(1,1,3,2,2),
-                        torch.randn(1,7), actions, torch.zeros(1,5,dtype=torch.bool))
-                    self.assertEqual(tuple(prediction.shape),(1,5,14))
-                    torch.testing.assert_close(captured['head'],captured['layers'][-1],rtol=0,atol=0)
-                    (prediction-actions).abs().mean().backward()
-                    for layer in transformer.decoder.layers:
-                        grads = [p.grad for p in layer.parameters()]
-                        self.assertTrue(all(g is not None and torch.isfinite(g).all() for g in grads))
-                        self.assertGreater(sum(float(g.square().sum()) for g in grads),0)
+                    encoder = TransformerEncoder(TransformerEncoderLayer(16, 4, 32, 0), 1)
+                    model = DETRVAE([TinyBackbone()], transformer, encoder, 14, 5, ['camera']).eval()
+                    if selected == 0 and not intermediate:
+                        with self.assertRaisesRegex(ValueError, "intermediate"):
+                            configure_decoder(model, selected)
+                        continue
+                    layers = []
+                    transformer.register_forward_hook(lambda m, x, out: layers.append(out))
+                    keys = set(model.state_dict())
+                    configure_decoder(model, selected)
+                    configure_decoder(model, selected)
+                    self.assertEqual(set(model.state_dict()), keys)
+                    with self.assertRaisesRegex(ValueError, "already configured"):
+                        configure_decoder(model, -1 - selected)
+                    actions = torch.randn(2, 5, 14)
+                    prediction, pad, _ = model(torch.randn(2, 14), torch.randn(2, 1, 3, 2, 2),
+                        torch.randn(2, 7), actions, torch.zeros(2, 5, dtype=torch.bool))
+                    self.assertEqual(tuple(prediction.shape), (2, 5, 14))
+                    self.assertEqual(tuple(layers[0].shape), (7 if intermediate else 1, 2, 5, 16))
+                    torch.testing.assert_close(prediction, model.action_head(layers[0][selected]), rtol=0, atol=0)
+                    torch.testing.assert_close(pad, model.is_pad_head(layers[0][selected]), rtol=0, atol=0)
+                    (prediction - actions).abs().mean().backward()
+                    for i, layer in enumerate(transformer.decoder.layers):
+                        grads = [p.grad for p in layer.parameters() if p.grad is not None]
+                        self.assertTrue(all(torch.isfinite(g).all() for g in grads))
+                        self.assertEqual(sum(float(g.square().sum()) for g in grads) > 0,
+                                         selected == -1 or i == 0)
+                    with torch.no_grad():
+                        pred, _, _ = model(torch.randn(2, 14), torch.randn(2, 1, 3, 2, 2), None)
+                    torch.testing.assert_close(pred, model.action_head(layers[-1][selected]), rtol=0, atol=0)
 
 
 if __name__ == '__main__':

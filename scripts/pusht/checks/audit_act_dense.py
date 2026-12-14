@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 
+from mlpj.pusht.decoder import add_decoder_argument, audit_layer, configure_decoder
+
 ROOT=Path(__file__).resolve().parents[3]
 
 
@@ -76,13 +78,24 @@ def main(args):
     os.environ['ACT_ACTION_DIM']='14'
     up=ROOT/'third_party/pusht/RoboDojo/XPolicyLab'
     sys.path[:0]=[str(ROOT/'src'),str(up/'policy/ACT'),str(up)]
+    import yaml
+
+    # A comparison may include both first-layer and final-layer checkpoints.
+    runs = args.runs or [Path('outputs/pusht/train/train20_decoder_final_v1'), Path('outputs/pusht/train/train50_decoder_final_v1')]
+    checkpoints = []
+    for path in runs:
+        run = (ROOT / path).resolve()
+        frozen = yaml.safe_load((run/'parameters.yaml').read_text())
+        decoder_output_layer = audit_layer(run, frozen, args.decoder_output_layer)
+        checkpoints.append((run, frozen, decoder_output_layer))
+
     import numpy as np
     import torch
-    import yaml
     from torchvision.transforms import Normalize
     from detr.act_policy import ACTPolicy
     from mlpj.pusht.act_data import load_joint_episodes
     from mlpj.pusht.act_dataset import PushTACTDataset
+
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=False)
     shutil.copy2(__file__,out/Path(__file__).name)
     split=json.loads((ROOT/'configs/pusht/splits_v1.json').read_text())
@@ -92,7 +105,8 @@ def main(args):
     plan=[(i,t) for i in ids for t in positions(len(episodes[i][0]))]
     (out/'positions.json').write_text(json.dumps(plan)+'\n')
     manifest={'max_existing_gpu_mib': args.max_existing_gpu_mib, 'max_existing_gpu_utilization': args.max_existing_gpu_utilization, 'positions_sha256':sha(out/'positions.json'),'data_sha256':{str(i):sha(base/f'episode_{i:07d}.hdf5') for i in split['train50']+ids},
-        'source_sha256':{str(p.relative_to(ROOT)):sha(p) for p in [Path(__file__),up/'policy/ACT/detr/models/detr_vae.py',up/'policy/ACT/detr/models/transformer.py',ROOT/'src/mlpj/pusht/act_data.py',ROOT/'src/mlpj/pusht/act_dataset.py', ROOT/'src/mlpj/pusht/residual_data.py']},'models':{}}
+        'decoder_output_layers': {run.name: layer for run, _, layer in checkpoints},
+        'source_sha256':{str(p.relative_to(ROOT)):sha(p) for p in [Path(__file__),up/'policy/ACT/detr/models/detr_vae.py',up/'policy/ACT/detr/models/transformer.py',ROOT/'src/mlpj/pusht/act_data.py',ROOT/'src/mlpj/pusht/act_dataset.py', ROOT/'src/mlpj/pusht/residual_data.py', ROOT/'src/mlpj/pusht/decoder.py']},'models':{}}
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
     if args.device == 'cuda':
         before=subprocess.check_output(['nvidia-smi','-i',args.gpu_uuid,'--query-gpu=uuid,memory.used,utilization.gpu','--format=csv,noheader,nounits'],text=True)
@@ -103,11 +117,8 @@ def main(args):
     torch.set_num_threads(4);torch.backends.cudnn.allow_tf32=False;torch.backends.cuda.matmul.allow_tf32=False
     normalize=Normalize([.485,.456,.406],[.229,.224,.225])
     results={}
-    runs = args.runs or [Path('outputs/pusht/train/train20_decoder_final_v1'), Path('outputs/pusht/train/train50_decoder_final_v1')]
-    for run in runs:
-        run = (ROOT / run).resolve()
+    for run, frozen, decoder_output_layer in checkpoints:
         label = run.name
-        frozen=yaml.safe_load((run/'parameters.yaml').read_text())
         budget = frozen['budget']
         representation = frozen.get('action_representation', 'absolute')
         assert frozen['train_episode_ids']==split[budget] and frozen['valid_episode_ids']==ids
@@ -133,6 +144,7 @@ def main(args):
             policy = CPUAuditPolicy(cfg).eval()
         else:
             policy=ACTPolicy(cfg,model_cfg=argparse.Namespace(**cfg)).to(device).eval()
+        configure_decoder(policy.model, decoder_output_layer)
         policy.load_state_dict(torch.load(run/'policy_best.ckpt',map_location=device,weights_only=True))
         dest=out/label;dest.mkdir();all_rows=[]
         manifest['models'][label]={n:sha(run/n) for n in ['policy_best.ckpt','dataset_stats.pkl','parameters.yaml']}
@@ -174,7 +186,8 @@ def main(args):
         if args.device == 'cuda':
             assert abs(historical_l1-expected)<1e-5,(historical_l1,expected)
         # CPU posterior RNG differs from CUDA; raw prior metrics remain the comparison target.
-        results[label]={'device': device, 'historical_rng_matches': args.device == 'cuda', 'historical_l1':historical_l1,'expected_best_l1':expected,'groups':{k:aggregate(v) for k,v in groups.items()},
+        results[label]={'device': device, 'decoder_output_layer': decoder_output_layer,
+            'historical_rng_matches': args.device == 'cuda', 'historical_l1':historical_l1,'expected_best_l1':expected,'groups':{k:aggregate(v) for k,v in groups.items()},
             'max_prior_posterior_gap':max(r['prior_posterior_max'] for r in all_rows),'positions':len(all_rows)}
         del policy;gc.collect();torch.cuda.empty_cache()
     (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
@@ -198,5 +211,6 @@ if __name__=='__main__':
     p.add_argument('--max-existing-gpu-mib', type=int, default=9)
     p.add_argument('--max-existing-gpu-utilization', type=int, default=0)
     p.add_argument('--device', choices=('cuda', 'cpu'), default='cuda')
-    p.add_argument('--runs', nargs='+', type=Path, help='training output directories; defaults to repaired train20/train50')
+    p.add_argument('--runs', nargs='+', type=Path, help='training output directories; defaults to final-layer train20/train50')
+    add_decoder_argument(p)
     main(p.parse_args())

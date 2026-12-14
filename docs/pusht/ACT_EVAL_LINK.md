@@ -8,19 +8,24 @@
 
 两个终端均从仓库根目录执行。终端A使用已满足ACT/WebSocket服务端依赖的Python，终端B使用已满足Isaac/RoboDojo依赖的Python。先实时检查GPU，分别选两张空闲卡；独立脚本会再次守卫UUID、显存低于10MiB及利用率0。输出目录须不存在。
 
+策略服务按[训练记录](DATA_AND_ACT.md#decoder末层输出修复)选择 Decoder 输出层，可用 `--decoder-output-layer -1` 明确要求末层。`protocol.json` 的 `decoder_output_layer` 记录实际使用的层。
+
 正式训练权重的单动作联通可在服务端显式传`--checkpoint best`及对应`--checkpoint-dir outputs/pusht/train/train20_v1`或`train50_v1`；客户端同时传相同训练目录、`--checkpoint best`和服务生成的`--server-protocol <SERVER_OUTPUT>/protocol.json`，以核对权重文件名、权重及统计量SHA256。旧诊断命令未传这组绑定参数时保持原有行为。每组对照用新的服务端与客户端输出目录，并在换模型前停止前一个服务。
+
+按[设备选择](../../README.md#选择解释器和-gpu)在对应终端中设置变量。等待终端 A 写入 `port.json` 后再执行终端 B 的命令。示例使用[短训练](../../README.md#分步训练-push-t)输出的 `outputs/pusht/act_smoke_new`。
 
 ```bash
 nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv
 # 终端A：只监听127.0.0.1，启动后从port.json读取端口
 python scripts/pusht/checks/serve_act_policy.py \
-  --checkpoint-dir outputs/pusht/act_smoke_20261119_v1 \
-  --gpu-uuid <POLICY_GPU_UUID> --output outputs/pusht/checks/act_link_server_new
+  --checkpoint-dir outputs/pusht/act_smoke_new \
+  --gpu-uuid "${POLICY_GPU_UUID:?}" --output outputs/pusht/checks/act_link_server_new
 
 # 终端B：使用另一张空闲卡，保留物理CUDA/Vulkan编号，勿设置CUDA_VISIBLE_DEVICES
+PORT=$(python -c 'import json, urllib.parse; print(urllib.parse.urlsplit(json.load(open("outputs/pusht/checks/act_link_server_new/port.json"))["url"]).port)')
 python scripts/pusht/checks/check_act_eval_link.py \
-  --device-id <SIM_GPU_INDEX> --gpu-uuid <SIM_GPU_UUID> \
-  --port <PORT_FROM_SERVER_PORT_JSON> --output outputs/pusht/checks/act_link_client_new
+  --device-id "${SIM_GPU_INDEX:?}" --gpu-uuid "${SIM_GPU_UUID:?}" \
+  --port "${PORT:?}" --output outputs/pusht/checks/act_link_client_new
 ```
 
 仿真进程结束后，在终端A按Ctrl+C关闭服务并写出服务结果，再检查两张卡释放。服务默认仅接受一次取动作请求，使用`--max-actions`可增加到最多51次，超出上限会被拒绝；不支持直接作为正式批量评测服务。运行期间的状态、图像、预测均只写入本机输出目录。

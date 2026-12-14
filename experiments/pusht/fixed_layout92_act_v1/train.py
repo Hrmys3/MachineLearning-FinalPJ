@@ -1,6 +1,5 @@
 """本机单布局整条轨迹 ACT 拟合；从仓库根目录运行。"""
 import argparse
-import hashlib
 import json
 import os
 import pickle
@@ -8,15 +7,21 @@ import subprocess
 import sys
 from pathlib import Path
 
+from fixed92_paths import ROOT as root, XPOLICYLAB as up, digest as file_sha256
+
+sys.path.insert(0, str(root/'src'))
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder, decoder_source
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--gpu-uuid')
 parser.add_argument('--output', type=Path)
 parser.add_argument('--updates', type=int, default=2000)
 parser.add_argument('--action-representation', choices=('absolute', 'residual'), default='absolute')
+add_decoder_argument(parser, training=True)
 args = parser.parse_args()
-root = Path.cwd()
-up = Path('/home/catlab/ml-ws/MachineLearning-FinalPJ/third_party/pusht/RoboDojo/XPolicyLab')
-sys.path[:0] = [str(up/'policy/ACT'), str(up.parent), str(up), str(root/'src')]
+if args.output and (args.output.exists() or args.output.is_symlink()):
+    raise FileExistsError(args.output)
+sys.path[:0] = [str(up/'policy/ACT'), str(up.parent), str(up)]
 os.environ['ACT_ACTION_DIM'] = '14'
 if args.gpu_uuid:
     os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu_uuid
@@ -30,8 +35,7 @@ from mlpj.pusht.act_dataset import PushTACTDataset
 from mlpj.pusht.act_training import valid_act_losses
 
 data = root/'data/pusht/fixed_layout92_expert_v1'
-with (data/'episode_0000000.hdf5').open('rb') as f:
-    digest = hashlib.file_digest(f,'sha256').hexdigest()
+digest = file_sha256(data/'episode_0000000.hdf5')
 if digest != 'ffa4a476d3b5996c555ff511a7ac9aa362b0639f2a23a936c87a666c5b9a158c':
     raise ValueError('示范文件校验失败')
 episodes = load_joint_episodes(data,[0])
@@ -56,6 +60,7 @@ if not args.gpu_uuid and not args.output:
     sys.exit(0)
 if not args.output or not args.gpu_uuid or args.updates < 1:
     parser.error('训练需要 --output、--gpu-uuid 和正数更新次数')
+source = decoder_source(up)
 out = args.output.resolve()
 row = subprocess.check_output(['nvidia-smi','-i',args.gpu_uuid,'--query-gpu=uuid,memory.used,utilization.gpu','--format=csv,noheader,nounits'],text=True)
 uuid,used,util = map(str.strip,row.strip().split(','))
@@ -69,10 +74,14 @@ cfg = get_args_parser().parse_args(['--ckpt_dir',str(out),'--policy_class','ACT'
 settings = dict(lr=1e-5,lr_backbone=1e-5,kl_weight=10,chunk_size=50,hidden_dim=512,dim_feedforward=3200,backbone='resnet18',enc_layers=4,dec_layers=7,nheads=8,batch_size=2,camera_names=list(ACT_CAMERA_NAMES))
 for key,value in settings.items():
     setattr(cfg,key,value)
-(out/'parameters.yaml').write_text(yaml.safe_dump(dict(model=vars(cfg),action_representation=args.action_representation,data_sha256=digest,updates=args.updates,scope='single demonstration fit')))
+(out/'parameters.yaml').write_text(yaml.safe_dump(dict(
+    model=vars(cfg), action_representation=args.action_representation, data_sha256=digest,
+    updates=args.updates, scope='single demonstration fit',
+    decoder_output_layer=args.decoder_output_layer, decoder_source=source)))
 with (out/'dataset_stats.pkl').open('wb') as f:
     pickle.dump(stats,f)
 policy = ACTPolicy(settings,model_cfg=cfg).cuda().train()
+configure_decoder(policy.model, args.decoder_output_layer)
 optimizer = policy.configure_optimizers()
 for step in range(1,args.updates+1):
     starts=rng.integers(len(episodes[0][0]),size=2)

@@ -11,8 +11,9 @@ _project_os.chdir(_PROJECT_ROOT)
 import json
 from pathlib import Path
 import numpy as np
-import robosuite as suite
-from robosuite.controllers import load_composite_controller_config
+from mlpj.lift.experts.output import prepare_output
+
+
 def run_episode(env, seed):
     """跑一个 episode，返回 metrics dict"""
     np.random.seed(seed)
@@ -74,41 +75,49 @@ def run_episode(env, seed):
         "final_cube_z": float(obs["cube_pos"][2]),
         "steps": step,
     }
-env = None
-try:
-    # 加载 BASIC composite controller，强制使用 OSC_POSE（末端位姿增量控制）
-    controller = load_composite_controller_config(
-        controller="BASIC", robot="Panda"
-    )
-    controller["body_parts"]["right"]["type"] = "OSC_POSE"
-    env = suite.make(
-        env_name="Lift",                # Lift 任务：机械臂抓起并抬起方块
-        robots="Panda",                 # Franka Panda 机械臂
-        controller_configs=controller,
-        has_renderer=False,             # 无头环境，不打开 viewer
-        has_offscreen_renderer=False,   # 不启用离屏渲染（省资源）
-        use_camera_obs=False,           # 不返回相机图像（纯状态模式）
-        use_object_obs=True,            # 返回方块位姿等物体观测
-        control_freq=20,                # 20 Hz 控制频率
-        horizon=500,                    # 单 episode 最多 500 步
-    )
-    results = []
-    for seed in range(3):               # 跑 3 个 episode
-        print(f"\nEpisode seed={seed}")
-        result = run_episode(env, seed)
-        results.append(result)
-        print(json.dumps(result, indent=2))
-    # 保存结果到 outputs/lift/lift_scripted_results.json
-    output = Path("outputs/lift")
-    output.mkdir(exist_ok=True)
-    path = output / "lift_scripted_results.json"
-    path.write_text(json.dumps(results, indent=2), encoding="utf-8")
-    # 汇总打印
-    print("\nNative final successes:",
-          sum(r["native_success_final"] for r in results), "/", len(results))
-    print("Stable lift successes:",
-          sum(r["stable_lift_success"] for r in results), "/", len(results))
-    print("Results saved:", path.resolve())
-finally:
-    if env is not None:
-        env.close()                     # 保证释放 MuJoCo 资源
+
+
+def main():
+    output = prepare_output(Path(__file__).stem).output
+    import robosuite as suite
+    from robosuite.controllers import load_composite_controller_config
+
+    env = None
+    try:
+        # 加载 BASIC composite controller，强制使用 OSC_POSE（末端位姿增量控制）
+        controller = load_composite_controller_config(
+            controller="BASIC", robot="Panda"
+        )
+        controller["body_parts"]["right"]["type"] = "OSC_POSE"
+        env = suite.make(
+            env_name="Lift",                # Lift 任务：机械臂抓起并抬起方块
+            robots="Panda",                 # Franka Panda 机械臂
+            controller_configs=controller,
+            has_renderer=False,             # 无头环境，不打开 viewer
+            has_offscreen_renderer=False,   # 不启用离屏渲染（省资源）
+            use_camera_obs=False,           # 不返回相机图像（纯状态模式）
+            use_object_obs=True,            # 返回方块位姿等物体观测
+            control_freq=20,                # 20 Hz 控制频率
+            horizon=500,                    # 单 episode 最多 500 步
+        )
+        results = []
+        for seed in range(3):               # 跑 3 个 episode
+            print(f"\nEpisode seed={seed}")
+            result = run_episode(env, seed)
+            results.append(result)
+            print(json.dumps(result, indent=2))
+        path = output / "lift_scripted_results.json"
+        path.write_text(json.dumps(results, indent=2), encoding="utf-8")
+        # 汇总打印
+        print("\nNative final successes:",
+              sum(r["native_success_final"] for r in results), "/", len(results))
+        print("Stable lift successes:",
+              sum(r["stable_lift_success"] for r in results), "/", len(results))
+        print("Results saved:", path.resolve())
+    finally:
+        if env is not None:
+            env.close()                     # 保证释放 MuJoCo 资源
+
+
+if __name__ == "__main__":
+    main()

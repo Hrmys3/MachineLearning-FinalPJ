@@ -12,16 +12,25 @@ import subprocess
 import sys
 import time
 
-ROOT = Path(__file__).resolve().parents[3]
-UPSTREAM = Path('/home/catlab/ml-ws/MachineLearning-FinalPJ/third_party/pusht/RoboDojo/XPolicyLab')
+from fixed92_paths import ROOT, XPOLICYLAB as UPSTREAM, digest
+
+sys.path.insert(0, str(ROOT / 'src'))
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder, decoder_source, training_layer
 
 
-def digest(path):
-    h = hashlib.sha256()
-    with Path(path).open('rb') as file:
-        for block in iter(lambda: file.read(8 * 1024 * 1024), b''):
-            h.update(block)
-    return h.hexdigest()
+def service_decoder_layer(args, frozen, offline, residual_params):
+    """核对训练、单模型离线分析及可选的第二份训练记录。"""
+    layer = training_layer(args.checkpoint_dir, frozen, args.decoder_output_layer)
+    metadata = offline.get('metadata') or {}
+    if 'decoder_output_layer' in frozen or 'decoder_output_layer' in metadata:
+        recorded = metadata.get('decoder_output_layer')
+        if type(recorded) is not int or recorded != layer:
+            raise ValueError('Decoder output layer differs from offline analysis')
+    if residual_params is not None:
+        residual_layer = training_layer(args.fuse_residual_dir, residual_params, args.decoder_output_layer)
+        if residual_layer != layer:
+            raise ValueError('absolute and residual Decoder output layers differ')
+    return layer
 
 
 def bind_checkpoint(checkpoint_dir, output, choice, training_result):
@@ -57,8 +66,19 @@ def main(args):
         raise ValueError('correction scale must be between zero and one')
     if args.correction_scale != 1 and not args.correction_head:
         raise ValueError('correction scale requires --correction-head')
+    if args.output.exists() or args.output.is_symlink():
+        raise FileExistsError(args.output)
     args.output = args.output.resolve()
     args.checkpoint_dir = args.checkpoint_dir.resolve()
+    import yaml
+    frozen = yaml.safe_load((args.checkpoint_dir / 'parameters.yaml').read_text())
+    offline = json.loads(args.offline_report.read_text())
+    residual_params = None
+    if args.fuse_residual_dir:
+        residual_dir = args.fuse_residual_dir.resolve()
+        residual_params = yaml.safe_load((residual_dir / 'parameters.yaml').read_text())
+    layer = service_decoder_layer(args, frozen, offline, residual_params)
+    source = decoder_source(UPSTREAM)
     args.output.mkdir(parents=True, exist_ok=False)
     os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu_uuid
     os.environ['ACT_ACTION_DIM'] = '14'
@@ -69,7 +89,6 @@ def main(args):
     import torch
     import torchvision
     import websockets
-    import yaml
     from client_server.ws.model_server import PolicyServer, PolicyServerConfig
     from XPolicyLab.policy.ACT.model import Model
 
@@ -78,8 +97,6 @@ def main(args):
               'resets': 0, 'observation_updates': 0, 'action_requests': 0}
     started = time.perf_counter()
     try:
-        frozen = yaml.safe_load((args.checkpoint_dir / 'parameters.yaml').read_text())
-        offline = json.loads(args.offline_report.read_text())
         if args.checkpoint != 'last' or frozen['scope'] != 'single demonstration fit':
             raise ValueError('expected final fixed92 policy')
         metadata = offline.get('metadata')
@@ -108,6 +125,7 @@ def main(args):
         if representation not in ('absolute', 'residual'):
             raise ValueError(representation)
         protocol = {'max_existing_gpu_mib': args.max_existing_gpu_mib, 'max_existing_gpu_utilization': args.max_existing_gpu_utilization, 'execution_horizon': horizon, 'action_representation': representation, 'checkpoint_name': checkpoint_name, 'checkpoint_sha256': checkpoint_hash,
+                    'decoder_output_layer': layer, 'decoder_source': source,
                     'stats_sha256': digest(args.checkpoint_dir / 'dataset_stats.pkl'),
                     'max_actions': args.max_actions, 'model': config, 'gpu_uuid': args.gpu_uuid, 'cudnn_allow_tf32': False,
                     'matmul_allow_tf32': False, 'python': sys.version, 'torch': str(torch.__version__),
@@ -130,9 +148,7 @@ def main(args):
         if args.fuse_residual_dir:
             if representation != 'absolute' or horizon != 1:
                 raise ValueError('fixed92 fusion requires an absolute primary and one action per forward')
-            residual_dir = args.fuse_residual_dir.resolve()
             scan = json.loads((ROOT/'outputs/pusht/checks/fixed92_fusion_offline_v1/report.json').read_text())
-            residual_params = yaml.safe_load((residual_dir/'parameters.yaml').read_text())
             if (residual_params['action_representation'] != 'residual' or
                 residual_params['data_sha256'] != frozen['data_sha256'] or
                 residual_params['model']['camera_names'] != config['camera_names'] or
@@ -143,7 +159,8 @@ def main(args):
                                       'stats': digest(residual_dir/'dataset_stats.pkl')}}
             if artifacts != scan['models']:
                 raise ValueError('fusion policies differ from offline scan')
-            protocol['fusion'] = dict(absolute_weight=args.absolute_weight, artifacts=artifacts, residual_dir=str(residual_dir))
+            protocol['fusion'] = dict(absolute_weight=args.absolute_weight, artifacts=artifacts,
+                                      residual_dir=str(residual_dir), decoder_output_layer=layer)
         local = None
         observer = None
         skills = None
@@ -211,6 +228,7 @@ def main(args):
         protocol['checkpoint_verification'] = 'fixed92 offline strict reload and inference'
         (args.output / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
         shutil.copy2(__file__, args.output / 'server_source.py')
+        shutil.copy2(Path(__file__).with_name('fixed92_paths.py'), args.output / 'fixed92_paths.py')
         if not (Path(torch.hub.get_dir()) / 'checkpoints/resnet18-f37072fd.pth').is_file():
             raise FileNotFoundError('ResNet18 cache missing')
         torch.set_num_threads(4)
@@ -228,11 +246,13 @@ def main(args):
         torch.manual_seed(0)
         torch.cuda.reset_peak_memory_stats()
         model = Model(config)
+        configure_decoder(model.model.policy.model, layer)
         model.model.query_frequency = horizon
         if args.fuse_residual_dir:
             residual_cfg = dict(config, ckpt_dir=str(residual_dir))
             residual_cfg.update({k: v for k,v in residual_params['model'].items() if k != 'ckpt_dir'})
             residual_model = Model(residual_cfg)
+            configure_decoder(residual_model.model.policy.model, layer)
             residual_model.model.query_frequency = 1
         correction_event = {}
         if args.correction_head:
@@ -468,6 +488,7 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    add_decoder_argument(parser)
     parser.add_argument('--fuse-residual-dir', type=Path, help='blend the absolute and residual policies')
     parser.add_argument('--overlap-targets', action='store_true', help='combine predictions for the same timestep from the last three observations')
     parser.add_argument('--absolute-weight', type=float, choices=(0.25, 0.5, 0.75), default=0.25)

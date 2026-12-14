@@ -7,22 +7,16 @@ from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
 
 import json
-import sys
-from argparse import Namespace
+from argparse import ArgumentParser
 from pathlib import Path
 
-import cv2
 import h5py
 import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
-import robosuite as suite
-
-root = Path("third_party/lift/act_lift").resolve()
-sys.path.insert(0, str(root))
-sys.path.insert(0, str(root / "detr"))
-from detr.models import build_ACT_model
+from mlpj.lift.act_model import model_from_checkpoint
+from mlpj.lift.config import DEFAULT_CONFIG, add_decoder_argument, load_config
 
 BASE = Path("data/lift/lift_act")
 SOURCE = Path("data/lift/robomimic_source/v1.5/lift/ph/demo_v15.hdf5")
@@ -34,14 +28,31 @@ def decode(value):
 
 
 def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG, help="读取评测权重路径")
+    parser.add_argument("--checkpoint", type=Path, help="覆盖配置中的权重路径")
+    add_decoder_argument(parser, evaluating=True)
+    parser.add_argument("--output", type=Path, default=Path("outputs/lift/act_debug"), help="新调试目录")
+    args = parser.parse_args()
+    output = args.output
+    if output.exists():
+        raise FileExistsError(f"{output} 已存在，请用 --output 选择新目录")
+    settings = load_config(args.config)["eval"]
+    checkpoint = args.checkpoint or Path(settings["checkpoint"])
+    expected = args.decoder_output_layer if args.decoder_output_layer is not None else settings["decoder_output_layer"]
     # checkpoint 是我们自己生成的可信本地文件。
     ckpt = torch.load(
-        "outputs/lift/act_lift20_candidate/checkpoint.pt",
+        checkpoint,
         map_location="cpu",
         weights_only=False,
     )
-    model = build_ACT_model(Namespace(**ckpt["model_args"])).cuda()
-    model.load_state_dict(ckpt["model"])
+    if ckpt["camera_names"] != CAMERAS:
+        raise ValueError("checkpoint 相机顺序不匹配")
+    _project_os.environ["ACT_PRETRAINED"] = "0"
+    model = model_from_checkpoint(ckpt, expected).cuda()
+    output.mkdir(parents=True, exist_ok=False)
+    import robosuite as suite
+
     model.eval()
     stats = ckpt["stats"]
 
@@ -130,7 +141,7 @@ def main():
             ])
             images = torch.from_numpy(images).permute(0, 3, 1, 2).float() / 255
             images = F.interpolate(
-                images, (128, 128), mode="bilinear", align_corners=False
+                images, tuple(ckpt["image_size"]), mode="bilinear", align_corners=False
             )
             mean = torch.tensor([0.485, 0.456, 0.406])[None, :, None, None]
             std = torch.tensor([0.229, 0.224, 0.225])[None, :, None, None]
@@ -156,7 +167,7 @@ def main():
 
         while step < 200:
             chunk = predict(obs)
-            for action in chunk[:5]:
+            for action in chunk[:min(5, 200 - step)]:
                 obs, reward, done, info = env.step(action)
                 step += 1
                 success = bool(env._check_success())
@@ -171,8 +182,6 @@ def main():
                 print("step:", step, "success:", success,
                       "cube_z:", float(obs["cube_pos"][2]), flush=True)
 
-        output = Path("outputs/lift/act_debug")
-        output.mkdir(parents=True, exist_ok=True)
         frames[0].save(
             output / "rollout.gif",
             save_all=True,
@@ -181,6 +190,7 @@ def main():
             loop=0,
         )
         result = {
+            "checkpoint": str(checkpoint),
             "validation_episode": episode_id,
             "steps": step,
             "success_any": bool(success_any),

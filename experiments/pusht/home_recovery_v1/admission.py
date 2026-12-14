@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from compare_views import ROOT, cv2, read
+from fixed92_paths import ROBODOJO
 from home_recovery import RecoverableHomePolicy
 
 
@@ -19,7 +20,7 @@ def records(path):
 def verify_original_inputs(run, head, expected):
     path=ROOT/run["path"]
     client=read(path/"client/result.json")
-    robot=ROOT/"third_party/pusht/RoboDojo/Assets/Robots/x5/X5A.urdf"
+    robot=ROBODOJO/"Assets/Robots/x5/X5A.urdf"
     policy=RecoverableHomePolicy(head,robot)
     previous=None
     with (path/"server/action_events.jsonl").open() as f:

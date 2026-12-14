@@ -11,9 +11,11 @@ _SCRIPT_STARTED = time.perf_counter()
 
 import json
 import csv
-import sys
-from argparse import Namespace
-from mlpj.lift.eval.lift_protocol import FirstLiftMetric, HoldController, parse_args, experiment_config, evaluation_ids
+from mlpj.lift.act_model import model_from_checkpoint
+from mlpj.lift.eval.lift_protocol import (
+    FirstLiftMetric, HoldController, parse_args, experiment_config, evaluation_ids,
+    record_training_settings,
+)
 from pathlib import Path
 
 import h5py
@@ -21,14 +23,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
-import robosuite as suite
 from mlpj.common.performance import Timings, precision_context, runtime_info
 from mlpj.lift.eval.rollout_video import save_rollout_gif
-
-root = Path("third_party/lift/act_lift").resolve()
-sys.path.insert(0, str(root))
-sys.path.insert(0, str(root / "detr"))
-from detr.models import build_ACT_model
 
 BASE = Path("data/lift/lift_act")
 SOURCE = Path("data/lift/robomimic_source/v1.5/lift/ph/demo_v15.hdf5")
@@ -46,8 +42,9 @@ class PolicyRuntime:
         if perf.get("torch_threads") is not None:
             torch.set_num_threads(perf["torch_threads"])
         self.ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
-        model = build_ACT_model(Namespace(**self.ckpt["model_args"])).cuda()
-        model.load_state_dict(self.ckpt["model"])
+        # 推理完整恢复 checkpoint，无需下载 ImageNet 初始化权重。
+        _project_os.environ["ACT_PRETRAINED"] = "0"
+        model = model_from_checkpoint(self.ckpt, args.settings["eval"].get("decoder_output_layer")).cuda()
         model.eval()
         self.model = torch.compile(model) if args.settings["eval"]["compile_model"] else model
         self.mean = torch.tensor([0.485, 0.456, 0.406])[None, :, None, None]
@@ -59,7 +56,10 @@ class PolicyRuntime:
 def main(args=None, runtime=None):
     episode_started = time.perf_counter()
     args = args or parse_args()
-    episode_id = evaluation_ids(args)[args.index]
+    ids = evaluation_ids(args)
+    if not 0 <= args.index < len(ids):
+        raise ValueError(f"初态索引 {args.index} 超出范围，当前共有 {len(ids)} 个初态")
+    episode_id = ids[args.index]
     settings = args.settings["eval"]
     output = args.output / f"episode_{episode_id:04d}"
     # 在模型加载和仿真之前拒绝复用目录，也保留失败运行证据。
@@ -74,10 +74,16 @@ def main(args=None, runtime=None):
     stats = ckpt["stats"]
     if ckpt["camera_names"] != CAMERAS:
         raise ValueError("checkpoint相机顺序不匹配")
+    record_training_settings(args.settings, ckpt)
+    config["decoder_output_layer"] = settings["decoder_output_layer"]
     config["prediction_horizon"] = ckpt["model_args"]["num_queries"]
+    if settings["execution_horizon"] > config["prediction_horizon"]:
+        raise ValueError("执行长度不能超过checkpoint预测长度")
     config["inference_image_size"] = ckpt["image_size"]
     config["training_seed"] = ckpt.get("training_seed", config["training_seed"])
     (output / "config.json").write_text(json.dumps(config, indent=2))
+
+    import robosuite as suite
 
     env = None
     object_spec = None
@@ -207,8 +213,6 @@ def main(args=None, runtime=None):
             return clipped
 
         horizon = settings["execution_horizon"]
-        if horizon > ckpt["model_args"]["num_queries"]:
-            raise ValueError("执行长度不能超过checkpoint预测长度")
         metric = FirstLiftMetric(settings["metric_confirmation_steps"], settings["metric_hold_seconds"])
         hold = HoldController(settings["hold_position_gain"], settings["hold_rotation_gain"]) if args.policy == "act_hold" else None
         geometric_metric = FirstLiftMetric(settings["metric_confirmation_steps"], settings["metric_hold_seconds"]) if object_spec else None

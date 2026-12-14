@@ -9,6 +9,7 @@ import h5py
 import mujoco
 import numpy as np
 from mlpj.common.paths import PROJECT_ROOT
+from mlpj.lift.eval.lift_protocol import evaluation_ids
 from mlpj.lift.object_variants import make_variant_xml,vertical_support
 
 
@@ -18,8 +19,15 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source',type=Path,default=Path('data/lift/lift_act/random_dev100_v1.hdf5'))
     p.add_argument('--output',type=Path,default=Path('data/lift/object_dev100_v1'))
-    args=p.parse_args();args.output.mkdir(parents=True,exist_ok=False)
+    args=p.parse_args()
+    if args.output.exists():
+        raise FileExistsError(f'{args.output} 已存在，请用 --output 选择新目录')
+    manifest=json.loads(args.source.with_suffix('.json').read_text())
+    settings={'random_set':dict(path=str(args.source),count=100,seed=manifest['seed']), 'eval':{}}
+    evaluation_ids(argparse.Namespace(initial_states='random',settings=settings))
     with h5py.File(args.source) as f:
+        if 'object_variant' in f.attrs:
+            raise ValueError('配对初态须由原始 Lift 随机集生成')
         xml=f.attrs['model_xml'];attrs=dict(f.attrs);data={k:f[k][:] for k in f}
     # Equivalent asset path repair to robosuite.edit_model_xml, without simulation imports.
     package=Path(importlib.util.find_spec('robosuite').origin).parent
@@ -32,6 +40,7 @@ def main():
     body=mujoco.mj_name2id(base,mujoco.mjtObj.mjOBJ_BODY,'cube_main')
     geom=mujoco.mj_name2id(base,mujoco.mjtObj.mjOBJ_GEOM,'cube_g0')
     source_sha=hashlib.sha256(args.source.read_bytes()).hexdigest()
+    args.output.mkdir(parents=True,exist_ok=False)
     for kind in ['box','cylinder','sphere']:
         newxml,spec=make_variant_xml(xml,kind,base.body_mass[body],base.geom_friction[geom])
         repaired,_=make_variant_xml(compile_xml,kind,base.body_mass[body],base.geom_friction[geom])

@@ -8,6 +8,28 @@
 
 首次下载记录位于`outputs/pusht/checks/assets_preflight_he7vl08y/`：inventory.json、download-plan.json、manifest.json记录允许列表、revision、大小、官方LFS SHA256及本地SHA256；最终manifest为verified:true。2026-11-07重新读取全部269个本地源文件，大小及SHA256全部匹配。清单不含随后生成的规划配置。资产和完整检查日志不进入普通Git，本说明不代表资源已发布。
 
+## 新检出的场景准备
+
+已有相同版本的场景时可直接复用。以下是供使用者手动运行的 Hugging Face CLI 示例，限定为场景、机器人和布局。先在仓库根目录初始化子模块，再按需获取缺少的资产。
+
+```bash
+hf download RoboDojo-Benchmark/RoboDojo --repo-type dataset \
+  --revision 1127bda94f172d757386945af3eb3a6754d1a4e6 \
+  --local-dir data/pusht/robodojo_assets/1127bda94f17 \
+  --include 'Assets/Robots/x5/*' 'Assets/Object/RoboDojo/Rigid/t/*' \
+    'Assets/Object/RoboDojo/Geometry/t_cushion/*' 'Assets/Object/RoboDojo/Geometry/camera_stand/*' \
+    'Assets/Room/Simple_Room_nolight/*' 'Assets/Material/material_0122/*' \
+    'Assets/Material/material_0564/*' 'Assets/Background/brown_photostudio_02_4k.hdr' \
+    'Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_*.json'
+```
+
+从根目录创建相对链接。`-T` 会让已有目标报错，避免把新链接写进旧目录。若已有目录或链接，先核对其位置和内容。
+
+```bash
+ln -sT ../../../data/pusht/robodojo_assets/1127bda94f17/Assets third_party/pusht/RoboDojo/Assets
+readlink -f third_party/pusht/RoboDojo/Assets
+```
+
 ## 生成本地X5规划路径
 
 官方资产提供`Robots/x5/curobo_tmp.yml`，代码读取`curobo.yml`。在已注册mlpj、安装PyYAML并准备上述资产的环境中，从仓库根目录执行：
@@ -16,6 +38,8 @@
 python scripts/pusht/data/prepare_x5_planner.py \
   --assets-dir data/pusht/robodojo_assets/1127bda94f17/Assets
 ```
+
+随后用 `python scripts/pusht/checks/check_environment.py --role sim` 核对仿真依赖、场景文件、开发布局及 X5 本机路径。该命令只读，渲染和实际规划需在仿真中另行验证。
 
 工具将模板中的`${ASSETS_PATH}`替换为所给Assets目录的父目录，检查URDF及资产根目录存在，生成curobo.yml及curobo.generated.json。保留原模板，不改关节、碰撞或控制参数。相同内容可重复执行，不同内容拒绝覆盖；生成文件包含本机解析后的绝对路径，移动仓库后需检查并重新生成，不能盲目复用。
 

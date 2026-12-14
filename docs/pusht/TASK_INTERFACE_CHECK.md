@@ -2,13 +2,13 @@
 
 该入口用于环境诊断，不连接策略服务，不执行ACT，不计算Push-T任务成功率。需要已配置的仿真环境、固定版本RoboDojo及其设备补丁、最小资产和生成的X5规划配置，见[资产与规划检查](ASSETS_AND_PLANNER.md)及[设备说明](DEVICE_AND_CLIENT.md)。先在所用Python环境注册mlpj。
 
-从仓库根目录执行，先用nvidia-smi检查实时状态，并将以下两个占位参数替换为同一张空闲GPU的物理编号和完整UUID：
+从仓库根目录执行，按[设备选择](../../README.md#选择解释器和-gpu)设置同一张空闲仿真卡的物理编号和完整 UUID。
 
 ```bash
 nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv
 python scripts/pusht/checks/check_task_interfaces.py \
   --output outputs/pusht/checks/task_interfaces_new \
-  --device-id <GPU_INDEX> --gpu-uuid <GPU_UUID>
+  --device-id "${SIM_GPU_INDEX:?}" --gpu-uuid "${SIM_GPU_UUID:?}"
 ```
 
 入口再次校验UUID、显存小于10MiB和利用率为0%，不接受CUDA_VISIBLE_DEVICES重映射；输出目录必须不存在。worker在启动AppLauncher前再次复核GPU，拒绝脱离父启动器直接调用和重复进入同一输出目录。检查仍无法替代共享机器的预约机制。默认超时360秒，超时结束独立worker进程组并保留证据；不能把超时视为检查通过。

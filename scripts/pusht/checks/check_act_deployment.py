@@ -11,7 +11,10 @@ import subprocess
 import sys
 import time
 
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder, decoder_source, verify_training
+
 parser = argparse.ArgumentParser(description=__doc__)
+add_decoder_argument(parser)
 parser.add_argument('--checkpoint-dir', type=Path, required=True)
 parser.add_argument('--output', type=Path, required=True)
 parser.add_argument('--gpu-uuid', required=True)
@@ -56,9 +59,11 @@ try:
     torch.backends.cuda.matmul.allow_tf32 = False
     frozen = yaml.safe_load((args.checkpoint_dir / 'parameters.yaml').read_text())
     old_result = json.loads((args.checkpoint_dir / 'result.json').read_text())
+    layer = verify_training(args.checkpoint_dir, frozen, old_result, args.decoder_output_layer)
     checkpoint = args.checkpoint_dir / 'policy_last.ckpt'
     stats_path = args.checkpoint_dir / 'dataset_stats.pkl'
-    assert old_result['ok'] and digest(checkpoint) == old_result['checkpoint_sha256']
+    if not old_result['ok'] or digest(checkpoint) != old_result['checkpoint_sha256']:
+        raise ValueError('last checkpoint differs from training result')
     assert frozen['model']['camera_names'] == list(ACT_CAMERA_NAMES)
     for name, expected in frozen['source_sha256'].items():
         assert digest(ROOT / 'src/mlpj/pusht' / name) == expected, f'preprocessing source changed: {name}'
@@ -82,6 +87,7 @@ try:
     config.update(ckpt_dir=str(args.checkpoint_dir), device='cuda:0', temporal_agg=False,
                   env_cfg_type='arx_x5', action_type='joint', action_dim=14)
     protocol = {'checkpoint_dir': str(args.checkpoint_dir), 'checkpoint_sha256': digest(checkpoint),
+                'decoder_output_layer': layer, 'decoder_source': decoder_source(UPSTREAM),
                 'stats_sha256': digest(stats_path), 'parameters_sha256': digest(args.checkpoint_dir / 'parameters.yaml'),
                 'episode': args.episode, 'timesteps': args.timesteps, 'model': config,
                 'rtol': 1e-5, 'atol': 1e-6, 'cudnn_allow_tf32': torch.backends.cudnn.allow_tf32,
@@ -89,12 +95,13 @@ try:
                 'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
                 'training_head': frozen['head'],
                 'xpolicylab_head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=UPSTREAM, text=True).strip()}
-    assert protocol['xpolicylab_head'] == frozen['xpolicylab_head']
+    if protocol['xpolicylab_head'] != frozen['xpolicylab_head']:
+        raise ValueError('XPolicyLab revision differs from training')
     (out / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
     source_dir = out / 'sources'
     source_dir.mkdir()
     shutil.copy2(__file__, source_dir / Path(__file__).name)
-    for path in [ROOT / 'src/mlpj/pusht/act_data.py', ROOT / 'src/mlpj/pusht/act_dataset.py',
+    for path in [ROOT / 'src/mlpj/pusht/decoder.py', ROOT / 'src/mlpj/pusht/act_data.py', ROOT / 'src/mlpj/pusht/act_dataset.py',
                  UPSTREAM / 'policy/ACT/model.py', UPSTREAM / 'policy/ACT/detr/act_policy.py',
                  UPSTREAM / 'utils/process_data.py']:
         shutil.copy2(path, source_dir / path.name)
@@ -114,9 +121,11 @@ try:
     torch.cuda.reset_peak_memory_stats()
 
     direct = ACTPolicy(config, model_cfg=Namespace(**config))
+    configure_decoder(direct.model, layer)
     direct.load_state_dict(torch.load(checkpoint, map_location='cpu', weights_only=True))
     direct.eval()
     adapter = Model(dict(config))
+    configure_decoder(adapter.model.policy.model, layer)
     assert all(torch.equal(value, adapter.model.policy.state_dict()[key]) for key, value in direct.state_dict().items())
     result['weights_exact_equal'] = True
     assert adapter.camera_names == list(ACT_CAMERA_NAMES)

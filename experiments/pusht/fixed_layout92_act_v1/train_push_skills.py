@@ -1,20 +1,19 @@
 """Fit object-frame local push models from train-only demonstrations."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-import hashlib
 import json
 from pathlib import Path
+import sys
 
 import cv2
 import h5py
 import numpy as np
 from scipy.cluster.vq import kmeans2
 
+from fixed92_paths import EXPERT_RUN, ROBODOJO, digest
 from table_pose import CAMS, TablePose, rot2, wrist_frame, wrap
 
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+sys.path.insert(0, str(ROBODOJO))
 
 
 def calibration(f):
@@ -96,12 +95,14 @@ def main():
         missing=[p for p in paths if not (args.cache/(p.stem+'.npy')).exists()]
         with ProcessPoolExecutor(6) as pool:
             for path,result in zip(missing,pool.map(official,missing)):
-                np.save(args.cache/(path.stem+'.npy'), result);print(path.stem,len(result),flush=True)
+                with (args.cache/(path.stem+'.npy')).open('xb') as stream:
+                    np.save(stream, result)
+                print(path.stem,len(result),flush=True)
         return
     base=Path('outputs/pusht/train/fixed92_local_visual_v1')
     with np.load(base/'head.npz') as z:model=dict(z)
     with h5py.File(paths[0]) as f:model.update(calibration(f))
-    ref=Path('outputs/pusht/checks/push92_expert_aujnbr8m/replay/step_events.jsonl')
+    ref=EXPERT_RUN/'replay/step_events.jsonl'
     x=expert(ref); groups=[x]
     diverse=args.mode!='paired'
     if diverse:

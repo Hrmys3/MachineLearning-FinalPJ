@@ -6,6 +6,7 @@ from pathlib import Path as _ProjectPath
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
 
+import argparse
 import json
 from pathlib import Path
 
@@ -14,6 +15,7 @@ import h5py
 import numpy as np
 import pyarrow.parquet as pq
 
+argparse.ArgumentParser(description=__doc__).parse_args()
 ROOT = Path("data/lift/robomimic_mt4_ph")
 OUTPUT = Path("data/lift/lift_act/episodes")
 OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -35,13 +37,17 @@ for path in sorted((ROOT / "data").rglob("*.parquet")):
             frame_rows.setdefault(row["episode_index"], []).append(row)
 
 
-def check_file(path, episode_id, length):
+def check_file(path, episode_id, rows):
+    length = len(rows)
     with h5py.File(path, "r") as f:
         assert f.attrs["episode_index"] == episode_id
         assert f["state"].shape == (length, 9)
         assert f["action"].shape == (length, 7)
         assert np.isfinite(f["state"][:]).all()
         assert np.isfinite(f["action"][:]).all()
+        for name, column in (("state", "observation.state"), ("action", "action")):
+            if not np.array_equal(f[name][:], np.asarray([r[column] for r in rows], dtype=np.float32)):
+                raise ValueError(f"{path} 的 {name} 与示范不一致，不自动覆盖")
         for camera in cameras:
             images = f[f"images/{camera}"]
             assert images.shape == (length, 256, 256, 3)
@@ -64,13 +70,13 @@ for episode_id in selected:
 
     destination = OUTPUT / f"episode_{episode_id:04d}.hdf5"
     if destination.exists():
-        check_file(destination, episode_id, length)
+        check_file(destination, episode_id, rows)
         print("Verified existing:", destination.name, flush=True)
         continue
 
     temporary = destination.with_suffix(".tmp")
 
-    with h5py.File(temporary, "w") as f:
+    with h5py.File(temporary, "x") as f:
         f.attrs["episode_index"] = episode_id
         f.attrs["fps"] = info["fps"]
         f.attrs["image_format"] = "RGB; no extra vertical flip"
@@ -127,7 +133,7 @@ for episode_id in selected:
             finally:
                 cap.release()
 
-    check_file(temporary, episode_id, length)
+    check_file(temporary, episode_id, rows)
     temporary.replace(destination)
     print(f"Saved: {destination.name}, frames={length}", flush=True)
 

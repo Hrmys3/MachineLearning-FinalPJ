@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 _SCRIPT_STARTED = time.perf_counter()
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 os.chdir(_PROJECT_ROOT)
-from mlpj.lift.eval.lift_protocol import parse_args, experiment_config, evaluation_ids
+from mlpj.lift.eval.lift_protocol import parse_args, experiment_config, evaluation_ids, record_training_settings
 from mlpj.lift.eval.make_eval_grid import make_grids
 from mlpj.common.performance import HardwareMonitor
 
@@ -60,6 +60,8 @@ def write_metrics(root, settings, statuses, results, n):
 
 def main():
     args = parse_args(batch=True)
+    if args.output.exists():
+        raise FileExistsError(f'{args.output} 已存在，请用 --output 指定新目录')
     ids = evaluation_ids(args)
     settings, perf, video = (args.settings[k] for k in ['eval', 'performance', 'video'])
     if settings['episode_limit'] is not None:
@@ -72,7 +74,9 @@ def main():
         raise ValueError('执行长度不能超过checkpoint预测长度')
     if checkpoint['camera_names'] != ['agentview', 'robot0_eye_in_hand']:
         raise ValueError('checkpoint相机顺序不匹配')
+    record_training_settings(args.settings, checkpoint)
     config.update(prediction_horizon=prediction_horizon,
+                  decoder_output_layer=settings['decoder_output_layer'],
                   inference_image_size=checkpoint['image_size'],
                   training_seed=checkpoint.get('training_seed', config['training_seed']), episode_ids=ids)
     del checkpoint

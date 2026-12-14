@@ -12,6 +12,28 @@ import yaml
 
 
 class ConfigTests(unittest.TestCase):
+    def test_duplicate_keys_rejected_before_value_is_lost(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'duplicate.yaml'
+            for text in ['eval: {}\neval: {}\n',
+                         'eval:\n  precision: fp32\n  precision: amp_fp16\n']:
+                path.write_text(text)
+                with self.assertRaisesRegex(ValueError, '重复键'):
+                    load_config(path)
+
+    def test_checkpoint_follows_training_output_unless_pinned(self):
+        path = ROOT / 'configs/lift/default.yaml'
+        config = yaml.safe_load(path.read_text())
+        self.assertIsNone(config['eval']['checkpoint'])
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'custom.yaml'
+            config['train']['output'] = 'outputs/lift/custom'
+            path.write_text(yaml.safe_dump(config))
+            self.assertEqual(load_config(path)['eval']['checkpoint'], 'outputs/lift/custom/checkpoint.pt')
+            config['eval']['checkpoint'] = 'archived/checkpoint.pt'
+            path.write_text(yaml.safe_dump(config))
+            self.assertEqual(load_config(path)['eval']['checkpoint'], 'archived/checkpoint.pt')
+
     def test_legacy_snapshot_equivalence(self):
         expected = load_config(ROOT / 'configs/lift/default.yaml')
         with tempfile.TemporaryDirectory() as directory:

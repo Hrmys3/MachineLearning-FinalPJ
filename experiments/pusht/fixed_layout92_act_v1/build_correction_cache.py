@@ -1,6 +1,5 @@
 """Cache frozen ACT features and normalized correction targets for layout 92."""
 import argparse
-import hashlib
 import json
 import os
 import pickle
@@ -8,27 +7,32 @@ from pathlib import Path
 import subprocess
 import sys
 
-import numpy as np
-import yaml
+from fixed92_paths import ROOT as root, XPOLICYLAB as up, digest
 
-root = Path.cwd()
+sys.path[:0] = [str(up/'policy/ACT'), str(up.parent), str(up), str(root/'src')]
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder, decoder_source, training_layer
+
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--gpu-uuid', required=True)
 parser.add_argument('--output', required=True, type=Path)
+add_decoder_argument(parser)
 args = parser.parse_args()
+if args.output.exists() or args.output.is_symlink():
+    raise FileExistsError(args.output)
+import yaml
 out = args.output.resolve()
+run=root/'outputs/pusht/train/fixed92_fit_v1'
+params=yaml.safe_load((run/'parameters.yaml').read_text())
+layer = training_layer(run, params, args.decoder_output_layer)
+source = decoder_source(up)
 out.mkdir(parents=True, exist_ok=False)
-up = Path('/home/catlab/ml-ws/MachineLearning-FinalPJ/third_party/pusht/RoboDojo/XPolicyLab')
-sys.path[:0] = [str(up/'policy/ACT'), str(up.parent), str(up), str(root/'src')]
 gpu = args.gpu_uuid
 os.environ.update(CUDA_VISIBLE_DEVICES=gpu, ACT_ACTION_DIM='14')
+import numpy as np
 import torch
 from detr.act_policy import ACTPolicy
 from mlpj.pusht.act_data import ACT_CAMERA_NAMES, load_joint_episodes, load_rgb_observation
 
-def digest(path):
-    with path.open('rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 base = root/'data/pusht/fixed_layout92_expert_v1'
 demo = base/'episode_0000000.hdf5'
@@ -43,8 +47,6 @@ torch.set_num_threads(4)
 torch.manual_seed(0)
 torch.backends.cuda.matmul.allow_tf32 = False
 torch.backends.cudnn.allow_tf32 = False
-run=root/'outputs/pusht/train/fixed92_fit_v1'
-params=yaml.safe_load((run/'parameters.yaml').read_text())
 cfg=params['model']
 assert params['action_representation']=='absolute' and params['data_sha256']==digest(demo)
 assert list(ACT_CAMERA_NAMES)==cfg['camera_names'] and cfg['chunk_size']==50
@@ -55,6 +57,7 @@ identity=json.loads((prior_dir/'report.json').read_text())['models']['absolute']
 assert identity==dict(checkpoint=digest(ckpt),stats=digest(stats_path))
 stats=pickle.loads(stats_path.read_bytes())
 model=ACTPolicy(dict(cfg),model_cfg=argparse.Namespace(**cfg)).cuda()
+configure_decoder(model.model, layer)
 model.load_state_dict(torch.load(ckpt,weights_only=True,map_location='cpu'),strict=True)
 model.requires_grad_(False).eval()
 features=np.empty((n,50,512),dtype=np.float32)
@@ -103,6 +106,7 @@ with np.load(cache) as saved:
         np.testing.assert_array_equal(saved[k],v)
 j=1
 record=dict(ok=True,frames=n,valid_slots=int(valid.sum()),padding=int((~valid).sum()),feature_shape=features.shape,
+            decoder_output_layer=layer,decoder_source=source,
             correction_shape=labels.shape,mask='is_pad=True means ignored',first_expert_rad=float(target[0,j]),
             first_absolute_rad=float(raw_pred[0,0,j]),first_correction_norm=float(labels[0,0,j]),
             first_correction_rad=float(labels[0,0,j]*std[j]),roundtrip_max_error=max_err,

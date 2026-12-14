@@ -4,14 +4,77 @@ from pathlib import Path
 import runpy
 import math
 
+import yaml
+
 DEFAULT_CONFIG = Path('configs/lift/default.yaml')
+DECODER_OUTPUT_LAYERS = (0, -1)
+
+
+def add_decoder_argument(parser, *, evaluating=False, default=None):
+    help_text = ('要求输出层与权重一致，省略时按 eval.decoder_output_layer 校验'
+                 if evaluating else '动作头读取首层 0 或末层 -1')
+    parser.add_argument('--decoder-output-layer', type=int, choices=DECODER_OUTPUT_LAYERS,
+                        default=default, help=help_text)
+
+
+def _validate_decoder_layer(layer):
+    if type(layer) is not int or layer not in DECODER_OUTPUT_LAYERS:
+        raise ValueError('decoder_output_layer 须为整数 0（首层）或 -1（末层）')
+
+
+def set_training_decoder(config, override):
+    layer = config['model']['decoder_output_layer'] if override is None else override
+    _validate_decoder_layer(layer)
+    expected = config['eval']['decoder_output_layer']
+    if expected is not None and layer != expected:
+        raise ValueError('本次训练的输出层与 eval.decoder_output_layer 冲突，自动跟随权重请设为 null')
+    config['model']['decoder_output_layer'] = layer
+
+
+def checkpoint_decoder_layer(checkpoint, expected=None):
+    """同形状的参数无法区分输出层。本项目早期 Lift 权重未记录该字段，固定使用首层。"""
+    records = (checkpoint, checkpoint.get('model_args', {}), checkpoint.get('parameters', {}).get('model', {}))
+    layers = [record['decoder_output_layer'] for record in records if 'decoder_output_layer' in record]
+    for layer in layers:
+        _validate_decoder_layer(layer)
+    actual = layers[0] if layers else 0
+    if any(layer != actual for layer in layers):
+        raise ValueError('checkpoint 内部 decoder_output_layer 记录不一致')
+    if expected is not None:
+        _validate_decoder_layer(expected)
+        if expected != actual:
+            raise ValueError(f'decoder_output_layer 冲突，评测要求 {expected}，checkpoint 使用 {actual}')
+    return actual
+
+
+class _ConfigLoader(yaml.SafeLoader):
+    """拒绝同层重复键，避免 PyYAML 默认保留最后一次赋值。"""
+
+    def construct_mapping(self, node, deep=False):
+        seen = set()
+        for key_node, _ in node.value:
+            key = ('<<' if key_node.tag == 'tag:yaml.org,2002:merge'
+                   else self.construct_object(key_node, deep=deep))
+            if not isinstance(key, str):
+                raise ValueError(f'YAML 第 {key_node.start_mark.line + 1} 行的配置键须为字符串')
+            if key in seen:
+                raise ValueError(f'YAML 第 {key_node.start_mark.line + 1} 行存在重复键 {key!r}')
+            seen.add(key)
+        return super().construct_mapping(node, deep=deep)
+
+
+def set_training_output(config, output):
+    """新训练及其参数副本始终对应本次产出的模型，不继承输入文件的旧权重。"""
+    if not isinstance(output, (str, Path)) or not str(output).strip():
+        raise ValueError('train.output 须为非空的目录路径')
+    config['train']['output'] = str(output)
+    config['eval']['checkpoint'] = str(Path(output) / 'checkpoint.pt')
 
 
 def load_config(path=DEFAULT_CONFIG):
     path = Path(path)
     if path.suffix.lower() in {'.yaml', '.yml'}:
-        import yaml
-        config = yaml.safe_load(path.read_text())
+        config = yaml.load(path.read_text(), Loader=_ConfigLoader)
         if not isinstance(config, dict):
             raise ValueError('YAML配置顶层必须是映射')
     elif path.suffix.lower() == '.py':
@@ -20,6 +83,7 @@ def load_config(path=DEFAULT_CONFIG):
     else:
         raise ValueError('配置仅支持.yaml、.yml或历史.py快照')
     defaults = {
+        'model': {'decoder_output_layer': 0},
         'performance': {'timing_enabled': True, 'cuda_events': False, 'hardware_monitor_enabled': False,
                         'hardware_sample_seconds': 1.0, 'warmup_updates': 20,
                         'profiler_enabled': False, 'profiler_active_steps': 5, 'torch_threads': None},
@@ -28,13 +92,22 @@ def load_config(path=DEFAULT_CONFIG):
                   'precision': 'fp32', 'compile_model': False},
         'eval': {'precision': 'fp32', 'inference_mode': False, 'compile_model': False,
                  'num_workers': 1, 'episodes_per_worker': 1, 'episode_limit': None,
-                 'episode_ids': None, 'phase_diagnostics': False},
+                 'episode_ids': None, 'phase_diagnostics': False, 'decoder_output_layer': None},
         'video': {'save_rollout': True, 'frame_stride': 1, 'auto_make_grids': True},
     }
     for group, values in defaults.items():
         for key, value in values.items():
             config.setdefault(group, {}).setdefault(key, value)
     e, r, m, t = (config[k] for k in ['eval', 'random_set', 'model', 'train'])
+    _validate_decoder_layer(m['decoder_output_layer'])
+    if e['decoder_output_layer'] is not None:
+        _validate_decoder_layer(e['decoder_output_layer'])
+    if e.get('checkpoint') is None:
+        set_training_output(config, t['output'])
+    elif isinstance(e['checkpoint'], Path):
+        e['checkpoint'] = str(e['checkpoint'])
+    if not isinstance(e['checkpoint'], str) or not e['checkpoint'].strip():
+        raise ValueError('eval.checkpoint 须为权重路径或 null')
     validate_diagnostics(e)
     if e['control_freq'] != 20:
         raise ValueError('当前PH动作语义只验证20Hz，禁止直接修改control_freq')

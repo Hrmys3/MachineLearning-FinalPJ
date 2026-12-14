@@ -13,8 +13,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-import robosuite as suite
-from robosuite.controllers import load_composite_controller_config
+from mlpj.lift.experts.output import prepare_output
 
 
 def print_pose_diagnostics(obs, controller):
@@ -35,7 +34,7 @@ def print_pose_diagnostics(obs, controller):
     )
 
 
-def run_episode(env, seed, controller):
+def run_episode(env, seed, controller, output):
     """运行一次固定阶段、位置反馈控制的抓取测试。"""
     np.random.seed(seed)
     obs = env.reset()
@@ -113,8 +112,6 @@ def run_episode(env, seed, controller):
     hold_target = obs["robot0_eef_pos"].copy()
     move(hold_target, gripper=1, steps=30)
 
-    output = Path("outputs/lift")
-    output.mkdir(exist_ok=True)
     gif_path = output / f"lift_seed_{seed}.gif"
 
     frames[0].save(
@@ -150,6 +147,10 @@ def run_episode(env, seed, controller):
 
 
 def main():
+    output = prepare_output(Path(__file__).stem).output
+    import robosuite as suite
+    from robosuite.controllers import load_composite_controller_config
+
     controller = load_composite_controller_config(
         controller="BASIC", robot="Panda"
     )
@@ -175,12 +176,10 @@ def main():
         results = []
         for seed in range(3):
             print(f"\nEpisode seed={seed}")
-            result = run_episode(env, seed, controller)
+            result = run_episode(env, seed, controller, output)
             results.append(result)
             print(json.dumps(result, indent=2))
 
-        output = Path("outputs/lift")
-        output.mkdir(exist_ok=True)
         path = output / "lift_scripted_camera_results.json"
         path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 

@@ -36,21 +36,26 @@ $$
 
 ## 运行入口
 
-从仓库根目录、已配置CUDA/GLFW的Python环境执行；不需重新安装依赖。输出必须为新路径。
+在完成[50 条示范训练和开发评测](../../README.md#完整运行-lift)后，从仓库根目录执行。示例读取默认 100 个随机初态，三类共用同一来源。若改用了其他初态路径，同时修改 `--source` 和训练配置。已准备好的配对集可以复用，跳过第一条命令。
 
 ```bash
 python scripts/lift/data/prepare_object_lift_states.py \
   --source data/lift/lift_act/random_dev100_v1.hdf5 \
   --output data/lift/object_dev100_v1
 
+model=outputs/lift/ph50_h2_new/train
 MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_object_lift_validation.py \
-  --smoke --output outputs/lift/object_types_smoke_v1
+  --config "$model/parameters.yaml" --checkpoint "$model/checkpoint.pt" \
+  --sets data/lift/object_dev100_v1 --smoke --output outputs/lift/object_types_smoke_new
 
 MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_object_lift_validation.py \
-  --output outputs/lift/object_types_dev100_v1
+  --config "$model/parameters.yaml" --checkpoint "$model/checkpoint.pt" \
+  --sets data/lift/object_dev100_v1 --output outputs/lift/object_types_dev100_new
 ```
 
-已有输出不能覆盖，重新实验用新的版本路径。生成器不更改源random100；此版本固定3类×100，不提供临时缩减固定集数量的覆盖选项。主入口从历史50条/H2冻结配置读取模型和控制设置，断言checkpoint SHA b990a45c2b664f6686e70af5e9ac80248f67b792fc05e589ae86f3f24b351fe8。
+显式传入 `--checkpoint` 时读取自训权重并检查 50 条示范记录，统一使用 H=2、100 步、`act_hold`、连续确认 10 步和首次保持 2 秒。`--smoke` 只评测每类 0 号。三个批次并发，显存不足时可在新配置副本中降低 `eval.num_workers`。不同配置和模型要独立报告。生成器与评测均拒绝覆盖已有目录。
+
+省略 `--checkpoint` 时进入历史复核模式，需要原 H=2 冻结配置以及 SHA256 为 `b990a45c2b664f6686e70af5e9ac80248f67b792fc05e589ae86f3f24b351fe8` 的原模型。下面的历史成绩只适用于原实验。
 
 根目录有box/cylinder/sphere各自参数YAML、日志、子实验，以及protocol.json和结束后summary.json。子实验保留100轮result/CSV/diagnostics/GIF和5份总览，metrics.json包含原生与geometric两套汇总。异常保留日志和已完成结果，未完成轮次在分母内，不删失败/困难初态；计划300轮不能混成同一物体分布成功率。
 
@@ -60,8 +65,8 @@ MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_object_lift_validat
 
 ```bash
 python scripts/lift/eval/analyze_object_lift_validation.py \
-  --input outputs/lift/object_types_dev100_v1 \
-  --output outputs/lift/object_types_dev100_v1_analysis
+  --input outputs/lift/object_types_dev100_new \
+  --output outputs/lift/object_types_dev100_new_analysis
 ```
 
 ## 本轮已完成结果（2026-12-05）

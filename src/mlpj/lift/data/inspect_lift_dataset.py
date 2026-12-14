@@ -6,6 +6,7 @@ from pathlib import Path as _ProjectPath
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
 
+import argparse
 import json
 from pathlib import Path
 
@@ -17,8 +18,12 @@ from PIL import Image
 
 ROOT = Path("data/lift/robomimic_mt4_ph")
 SOURCE = Path("data/lift/robomimic_source/v1.5/lift/ph/demo_v15.hdf5")
-OUTPUT = Path("outputs/lift/dataset_check")
-OUTPUT.mkdir(parents=True, exist_ok=True)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--output", type=Path, default=Path("outputs/lift/dataset_check"),
+                    help="用于保存图像预览的新目录")
+OUTPUT = parser.parse_args().output
+if OUTPUT.exists():
+    raise FileExistsError(f"{OUTPUT} 已存在，请用 --output 选择新目录")
 
 episode_id = 0
 info = json.loads((ROOT / "meta/info.json").read_text())
@@ -68,6 +73,7 @@ print("Episode:", episode_id, "frames:", len(rows))
 print("Maximum action difference from official source:", difference)
 assert np.allclose(original, actions, atol=1e-6, rtol=0)
 
+OUTPUT.mkdir(parents=True, exist_ok=False)
 for camera in ("agentview", "robot0_eye_in_hand"):
     key = f"observation.images.{camera}"
     prefix = f"videos/{key}"

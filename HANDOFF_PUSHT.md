@@ -1,6 +1,44 @@
 # Push-T 项目交接
 
-## 当前接手入口（2026-12-05）
+## 权重与 ACT Decoder 输出层核对（2026-12-14）
+
+[Push-T 独立配置](configs/pusht/default.yaml)的 `model.decoder_output_layer` 默认为 `-1`，即 7 层中的末层。Lift 在自己的 YAML 中默认 `0`。训练和完整流程可用 `--decoder-output-layer 0` 另训首层模型。评测和服务默认读取训练记录，显式层号用于核对。操作与证据优先级见[取层说明](docs/pusht/DATA_AND_ACT.md#decoder末层输出修复)。
+
+- 固定的 XPolicyLab `5d0be149` 原版两个分支都读首层，历史末层实验改过工作区。现在[选择器](src/mlpj/pusht/decoder.py)核对真实导入的 DETRVAE 和 Transformer 源码，兼容这两种已知检出，按实例向上游传入所选层。无需手工切补丁。新正式训练、短训练、重载、诊断、直接预测和策略服务使用同一选择。训练冻结有效层和来源，续训检查取层和源码。正式服务核对训练参数、选择器文件、统计量及权重哈希。组评测逐布局核对服务协议。[fixed92](experiments/pusht/fixed_layout92_act_v1/README.md)另核对单模型离线报告和融合模型，缺乏取层记录的旧权重需查证后显式声明。
+- 本机历史 `train50_absolute_early_b8_v1` 的 `sources/xpolicylab.diff` 与末层补丁逐字节一致。旧 `result.json` 只记录 `last` 哈希。本次另据 `outputs/pusht/mj_act_preflight_v1/parameters.yaml` 核对了 `best`（`12343364…`）、参数、统计量和补丁。原版子模块配合选择器可直接加载该 `best`。CPU 合成三路输入核对，堆栈 `[7,1,50,512]`，动作 `[1,50,14]`，与末层经过动作头的最大绝对差为 0，同一输入改取首层相差约 1.06。该差值只用于定位取层。显式要求首层被拒绝。
+- WSL Python 3.11 的 Push-T 测试有 58 项和 23 个子测试通过，1 项因缺少 OmegaConf 跳过。另在临时副本应用已有补丁，4 项设备路由测试及历史末层源码上的取层回归通过。两项任务的 `--dry-run` 均正确传到训练和评测。当前仓库的子模块未经修改，源码检查已通过 Decoder 检查，RoboDojo 规划器设备补丁尚未应用，Isaac Lab、CuRobo 子模块未初始化。
+
+本次未下载数据、重训或进行 CUDA 和双端闭环实验。后续应在具备条件的环境核对 `train/parameters.yaml`、`train/result.json`、`development/parameters.json` 与各布局 `server/protocol.json`。历史首层与末层对照仅支持离线误差判断。下面各节的手工补丁和校验范围描述仅适用于当时的版本。
+
+## 示范下载与训练前检查说明（2026-12-14）
+
+[示范下载](docs/pusht/DATA_AND_ACT.md#数据来源与下载)已分开列出 `train20 + valid20`、`train50 + valid20` 和仅调试 0、1 号三种命令。前两组直接读取 `configs/pusht/splits_v1.json`，分别需要 40 和 70 个 HDF5 文件。[README 的训练前检查](README.md#push-t-训练前检查)放在正式运行前，给出两种预算的 `--prepare-only` 命令、通过标准及[故障处理](docs/pusht/DATA_AND_ACT.md#检查失败时如何处理)。仿真资产和训练示范的路径及用途已分别说明。
+
+本轮只补充文档。用模拟下载接口离线核对了三组文件的编号、版本和目标路径，确认未选择保留集。用现有训练参数解析器和模拟进程核对了两组预检命令、成功时的结果读取及失败时的退出行为。未联网下载，未实际运行整批示范检查或训练。部署时还需在目标机器执行对应命令。现有预检只记录本地文件哈希，不与官方哈希比对，也不解码 RGB 图像。完整入口仍由训练阶段读取示范，未自动加入独立 CPU 预检。
+
+## 新克隆的 Push-T 运行入口（2026-12-14）
+
+按 [README 的完整流程](README.md#完整运行-push-t)准备本地资源。新入口 `scripts/pusht/checks/check_environment.py` 按 sources、train、policy、sim 分开检查，使用 `mlpj.common.preflight` 读取 Git 版本和 Python 依赖。检查范围还包括 RoboDojo 设备补丁、Isaac Lab 依赖补丁、场景与布局路径、X5 本机规划路径、策略服务的 ResNet18 缓存、CUDA 和 GPU 编号。只报告问题，不下载、应用补丁或初始化仿真。
+
+- `scripts/pusht/tools/run_experiment.py` 通过 `mlpj.common.experiment` 预览或分阶段启动检查、固定划分训练和 0–9 全部开发回合。默认训练结束后将同一 GPU 交给独立策略服务，仿真使用另一张卡。`run.json` 记录每步退出状态，已有输出目录拒绝复用，训练目录和开发组目录分别为 `train/` 和 `development/`。
+- 选模和调参完成后再运行 [独立最终测试](docs/pusht/EVAL_PROTOCOL.md#开发组与最终测试组)。固定 10–29、best、25 Hz、最多 600 个动作。与开发组共用 `mlpj.pusht.eval_batch`，核对布局文件、重置位姿和服务端与客户端完成情况。计分分别报告原生、持续覆盖和双成功。异常时停止，保留已完成结果，未尝试的布局仍在计划分母中。30–54 保留给延时诊断。
+- [fixed92](experiments/pusht/fixed_layout92_act_v1/README.md) 等实验脚本按仓库位置解析路径，专家重建显式指定 GPU 和新输出目录。官方布局评测不依赖该专家目录。历史训练仍绑定原始 373 帧示范和 SHA256，融合依赖原离线报告和预测缓存。冻结消融方案及其校验值保持不变。
+
+本轮用现有 WSL Python 3.11 和本地 Shapely 做轻量检查。Push-T 选择运行的 45 项测试通过，另有 13 个子测试通过，1 项因缺少 OmegaConf 跳过。另在临时源码副本应用现有设备补丁，确认补丁状态检查和 4 项设备转发测试通过。无本机大文件和子模块的临时源码副本中，两条主线的预览和 25 项 Push-T 新测试通过。没有运行 Decoder 补丁回归。实际检出的 RoboDojo、XPolicyLab 保持原状，源码检查报告设备补丁未应用、Isaac Lab 与 CuRobo 未初始化。
+
+该阶段未新增 Push-T 示范下载程序或完整性检查，未改权重与 Decoder 源码版本校验，未分环境运行端到端实验。实际执行前按[环境说明](env/pusht/README.md)准备依赖、场景、示范和初始化缓存。Decoder 后续调整见本文开头。不能把模拟进程测试当作新的开发组或最终测试结果。
+
+## 合并时的检查（2026-12-14）
+
+本地 `main` 的合并提交 `6157f87` 保留 `21acae1` 和 `pusht` 截至 `226c63d` 的完整历史。集成范围为 RoboDojo 三维双 X5 路线。二维分支 `pusht_2d` 和 MuJoCo 分支 `pusht_mojoco` 继续独立维护。此次没有修改 Push-T 的源码、子模块指针、权重、示范、布局划分或计分协议。
+
+从 [Push-T 入口](README.md#push-t)选择任务。官方示范使用[固定划分](configs/pusht/splits_v1.json)和 [600 步评测协议](docs/pusht/EVAL_PROTOCOL.md)。[固定布局 92](experiments/pusht/fixed_layout92_act_v1/README.md)、[多布局混合策略](docs/pusht/DIVERSE_TRAINING_AND_INFERENCE.md)的延时实验与[先验消融计划](experiments/pusht/act_prior_ablation_v1/FROZEN_PLAN.md)分别报告。先验消融的 20 个名额是 5 个开发布局上的配对设计。冻结表按字节校验，保留原文件第 43、44 行的 Markdown 行尾空格以及指向实验机运行清单的路径。可另查[诊断输入校验值](configs/pusht/diverse_diagnostic_inputs.json)。
+
+本次在 WSL 用现有 Python 3.11 和 Shapely 做轻量测试。已检出的 RoboDojo `f57e163` 和 XPolicyLab `5d0be14` 均为上游原版。直接测试有 4 项设备路由失败和 1 项解码器子测试失败。只在临时副本应用 `env/pusht/robodojo-planner-device.patch` 和 `env/pusht/xpolicylab-act-final-layer.patch` 后，pytest 报告 26 项通过、1 项因缺少 OmegaConf 跳过，另有 2 项子测试通过。仓库中的子模块保持原状。
+
+本机 Isaac Lab 与 CuRobo 嵌套子模块尚未初始化。未复跑 Isaac 仿真、训练、双端通信或真实权重闭环。下次运行前按 [Push-T 环境要求](env/pusht/README.md)核对固定版本、补丁与资产，检查 fixed92 历史脚本中的机器路径。使用与训练时解码层一致的实现，并在独立进程中运行 Lift 与 Push-T 的测试。
+
+## 官方示范与固定布局记录（2026-12-05）
 
 官方示范路线已完成固定划分训练和开发闭环。[训练说明](docs/pusht/DATA_AND_ACT.md)列出数据规模、首层/末层权重及验证误差；[评测协议](docs/pusht/EVAL_PROTOCOL.md)区分逐步执行、模型重预测和计划分母。
 
@@ -190,7 +228,7 @@ CPU 几何测试验证了完全对齐覆盖约0.87879、偏移2厘米约0.46970�
 
 此前用户已反馈真实ACT单批次检查通过，证据`outputs/pusht/checks/act_batch_ukd37nn7/`：一次更新、非零有限梯度、参数变化、推理(1,50,14)，PyTorch峰值约1513.5MiB，退出后GPU4回到1MiB/0%；固定样本数据集与有效元素平均L1也已按指导检查通过。下方11月7日的“尚未创建/执行单批次检查”属于历史状态。短训练与checkpoint重载仍未执行。
 
-## 最新接手状态：示范审计、CPU数据接口与pusht分支（2026-11-07）
+## 示范审计、CPU 数据接口与 pusht 分支（2026-11-07，历史记录）
 
 `.gitattributes`仅对`env/pusht/*.patch`关闭空白检查：统一diff的空白上下文行含必需空格，不按普通源码尾空格处理；其余源码与文档仍做正常diff检查。
 

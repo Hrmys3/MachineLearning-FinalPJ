@@ -18,8 +18,11 @@ HEAD = Path("outputs/pusht/train/multilayout_diverse_v1/head.npz")
 
 
 def digest(path):
+    h = hashlib.sha256()
     with path.open("rb") as fp:
-        return hashlib.file_digest(fp,"sha256").hexdigest()
+        for chunk in iter(lambda: fp.read(8 * 1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
 
 
 def write(path, obj):

@@ -14,23 +14,17 @@ import os
 import subprocess
 import json
 import random
-import sys
 from pathlib import Path
 
 import h5py
 import numpy as np
 import torch
 import torch.nn.functional as F
+import yaml
 from torch.utils.data import Dataset, DataLoader
 
-root = Path("third_party/lift/act_lift").resolve()
-sys.path.insert(0, str(root))
-sys.path.insert(0, str(root / "detr"))
-
-from detr.main import get_args_parser
-from detr.models import build_ACT_model
-
-from mlpj.lift.config import load_config
+from mlpj.lift.act_model import build_lift_model, get_args_parser
+from mlpj.lift.config import add_decoder_argument, load_config, set_training_decoder, set_training_output
 from mlpj.common.performance import Timings, HardwareMonitor, precision_context, profiler_context, runtime_info, summary
 
 BASE = Path("data/lift/lift_act")
@@ -103,12 +97,13 @@ def parse_training_config():
     parser.add_argument("--config", type=Path, default=Path("configs/lift/default.yaml"))
     parser.add_argument("--budget", type=int, choices=[20, 50], help="训练示范条数；覆盖train.budget")
     parser.add_argument("--output", type=Path, help="新训练输出目录；覆盖train.output")
+    add_decoder_argument(parser)
     cli = parser.parse_args()
     config = load_config(cli.config)
+    set_training_decoder(config, cli.decoder_output_layer)
     if cli.budget is not None:
         config['train']['budget'] = cli.budget
-    if cli.output is not None:
-        config['train']['output'] = str(cli.output)
+    set_training_output(config, cli.output or config['train']['output'])
     return config
 
 
@@ -119,7 +114,11 @@ def main():
     if output.exists():
         raise FileExistsError(f"{output} 已存在，请配置新的训练输出目录")
     os.environ.setdefault("ACT_PRETRAINED", "1" if t["pretrained_backbone"] else "0")
+    if os.environ["ACT_PRETRAINED"] not in ("0", "1"):
+        raise ValueError("ACT_PRETRAINED 仅支持 0 或 1")
+    t["pretrained_backbone"] = os.environ["ACT_PRETRAINED"] == "1"
     output.mkdir(parents=True, exist_ok=False)
+    (output / "parameters.yaml").write_text(yaml.safe_dump(config, sort_keys=False, allow_unicode=True))
     with HardwareMonitor(output / "hardware.csv", config["performance"]["hardware_monitor_enabled"],
                          config["performance"]["hardware_sample_seconds"]):
         run_training(config, output)
@@ -137,6 +136,8 @@ def run_training(config, output):
     torch.cuda.reset_peak_memory_stats()
     splits = json.loads((BASE / "splits.json").read_text())
     stats = json.loads((BASE / f"stats_train_{t['budget']}.json").read_text())
+    if stats["episode_ids"] != splits[f"train_{t['budget']}"]:
+        raise ValueError("训练示范与统计量编号不匹配，请先复核示范划分")
     with timings.stage("dataset_setup"):
         train = LiftDataset(splits[f"train_{t['budget']}"], stats, m["chunk_size"], tuple(m["image_size"]), t["cache_mode"])
         valid = LiftDataset(splits["valid"], stats, m["chunk_size"], tuple(m["image_size"]), t["cache_mode"])
@@ -152,7 +153,8 @@ def run_training(config, output):
     ])
     args.camera_names = CAMERAS
     args.num_queries = m["chunk_size"]
-    for key in ["hidden_dim", "dim_feedforward", "enc_layers", "dec_layers", "nheads", "backbone", "dropout"]:
+    for key in ["hidden_dim", "dim_feedforward", "enc_layers", "dec_layers", "decoder_output_layer",
+                "nheads", "backbone", "dropout"]:
         setattr(args, key, m[key])
     (output / "config.json").write_text(json.dumps({
         "parameters": config, "effective_pretrained": os.environ["ACT_PRETRAINED"],
@@ -163,7 +165,7 @@ def run_training(config, output):
     }, indent=2))
 
     with timings.stage("model_setup"):
-        model = build_ACT_model(args).cuda()
+        model = build_lift_model(args).cuda()
     forward_model = torch.compile(model) if t["compile_model"] else model
     scaler = torch.amp.GradScaler("cuda", enabled=t["precision"] == "amp_fp16")
     optimizer = torch.optim.AdamW([
@@ -263,6 +265,7 @@ def run_training(config, output):
         ).read_text().strip(),
 
         "model_args": vars(args),
+        "decoder_output_layer": model.decoder_output_layer,
         "stats": stats,
         "camera_names": CAMERAS,
         "image_size": m["image_size"],

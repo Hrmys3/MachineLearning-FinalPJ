@@ -13,7 +13,6 @@ os.chdir(ROOT)
 from mlpj.lift.config import load_config
 import h5py
 import numpy as np
-import robosuite as suite
 
 SOURCE = Path('data/lift/robomimic_source/v1.5/lift/ph/demo_v15.hdf5')
 
@@ -21,13 +20,23 @@ SOURCE = Path('data/lift/robomimic_source/v1.5/lift/ph/demo_v15.hdf5')
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--config', type=Path, default=Path('configs/lift/default.yaml'))
+    parser.add_argument('--reuse-existing', action='store_true',
+                        help='已有数据和清单通过评测校验后直接复用，二者均不存在则生成')
     args = parser.parse_args()
     config = load_config(args.config)
     spec = config['random_set']
     output = Path(spec['path'])
     manifest = output.with_suffix('.json')
     if output.exists() or manifest.exists():
-        raise FileExistsError(f'{output} 或清单已存在；修改路径建立新版本')
+        if not args.reuse_existing:
+            raise FileExistsError(f'{output} 或清单已存在，请使用 --reuse-existing 校验复用或另选路径')
+        if not (output.is_file() and manifest.is_file()):
+            raise FileNotFoundError(f'随机集及清单须同时存在，不能覆盖或补写 {output}、{manifest}')
+        from mlpj.lift.eval.lift_protocol import evaluation_ids
+        evaluation_ids(argparse.Namespace(initial_states='random', settings=config))
+        print(f'Verified existing: {output}, {manifest}')
+        return
+    import robosuite as suite
     with h5py.File(SOURCE) as f:
         metadata = json.loads(f['data'].attrs['env_args'])
     kwargs = metadata['env_kwargs'].copy()
@@ -83,7 +92,8 @@ def main():
                 'checks': 'all states finite, unique, initially unsuccessful; all XML/state restorations checked',
                 'cube_xyz_min': np.min(cube_positions,axis=0).tolist(),
                 'cube_xyz_max': np.max(cube_positions,axis=0).tolist()}
-        manifest.write_text(json.dumps(info, indent=2))
+        with manifest.open('x', encoding='utf-8') as stream:
+            json.dump(info, stream, indent=2)
         print(json.dumps({k:info[k] for k in ['path','sha256','count','seed','checks']}, indent=2))
     finally:
         env.close()

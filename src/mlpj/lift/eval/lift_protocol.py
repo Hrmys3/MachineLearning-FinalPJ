@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from mlpj.lift.config import load_config, validate_diagnostics
+from mlpj.lift.config import add_decoder_argument, checkpoint_decoder_layer, load_config, validate_diagnostics
 import subprocess
 
 import numpy as np
@@ -98,6 +98,7 @@ def parse_args(batch=False):
     parser.add_argument("--policy", choices=["act", "act_hold"])
     parser.add_argument("--output", type=Path, required=True, help="独立实验目录，不复用已有逐轮目录")
     parser.add_argument("--checkpoint", type=Path, default=None)
+    add_decoder_argument(parser, evaluating=True)
     parser.add_argument("--steps", type=int)
     parser.add_argument("--execution-horizon", type=int,
                         help="每次预测后执行的动作步数H；覆盖YAML，须为正整数且不超过checkpoint预测长度K")
@@ -110,7 +111,7 @@ def parse_args(batch=False):
     args = parser.parse_args()
     args.settings = load_config(args.config)
     e = args.settings["eval"]
-    for name in ["policy", "steps", "checkpoint", "initial_states", "execution_horizon"]:
+    for name in ["policy", "steps", "checkpoint", "initial_states", "execution_horizon", "decoder_output_layer"]:
         value = getattr(args, name)
         key = name
         if value is not None:
@@ -130,12 +131,34 @@ def parse_args(batch=False):
         parser.error(str(exc))
     if e["execution_horizon"] <= 0:
         parser.error("--execution-horizon 须为正整数")
+    if not batch and args.index < 0:
+        parser.error("--index 须为非负整数")
     if args.steps < round(e["metric_hold_seconds"] * 20):
         parser.error("推理步数少于保持评价所需步数")
     return args
 
 
+def record_training_settings(settings, checkpoint):
+    """用权重自带的训练信息补全评测副本，评测协议仍由当前 YAML / CLI 决定。"""
+    layer = checkpoint_decoder_layer(checkpoint, settings["eval"].get("decoder_output_layer"))
+    settings["model"]["decoder_output_layer"] = settings["eval"]["decoder_output_layer"] = layer
+    train = settings["train"]
+    recorded = checkpoint.get("parameters", {}).get("train", {})
+    train.update({key: recorded[key] for key in train if key in recorded})
+    ids = checkpoint.get("train_episode_ids")
+    if ids is not None and len(ids) in (20, 50):
+        if len(set(ids)) != len(ids) or list(checkpoint.get("stats", {}).get("episode_ids", ids)) != list(ids):
+            raise ValueError("checkpoint 训练示范编号重复或与归一化统计量不匹配")
+        train["budget"] = len(ids)
+    if "training_seed" in checkpoint:
+        train["seed"] = checkpoint["training_seed"]
+    if "pretrained_backbone" in checkpoint:
+        train["pretrained_backbone"] = checkpoint["pretrained_backbone"]
+
+
 def experiment_config(args):
+    if not args.checkpoint.is_file():
+        raise FileNotFoundError(f"未找到 {args.checkpoint}，请先训练模型或通过 --checkpoint 指定已有权重")
     digest = hashlib.sha256()
     with args.checkpoint.open("rb") as f:
         for block in iter(lambda: f.read(1024 * 1024), b""):
@@ -171,12 +194,16 @@ def evaluation_ids(args):
         return select_episode_ids(json.loads(Path("data/lift/lift_act/splits.json").read_text())["valid"], args.settings["eval"])
     import h5py
     path = Path(args.settings["random_set"]["path"])
+    if not (path.is_file() and path.with_suffix(".json").is_file()):
+        raise FileNotFoundError(f"缺少随机集 {path} 或同名 JSON 清单，请先准备固定初态")
     manifest = json.loads(path.with_suffix(".json").read_text())
     if hashlib.sha256(path.read_bytes()).hexdigest() != manifest["sha256"]:
         raise ValueError("随机集校验值不匹配")
     with h5py.File(path) as f:
         count = len(f["states"])
-    if count != args.settings["random_set"]["count"] or manifest["seed"] != args.settings["random_set"]["seed"]:
+        seed = f.attrs["generation_seed"]
+    spec = args.settings["random_set"]
+    if not (count == manifest["count"] == spec["count"] and seed == manifest["seed"] == spec["seed"]):
         raise ValueError("配置数量/种子与已冻结随机集不符；请生成新的数据集版本")
     return select_episode_ids(list(range(count)), args.settings["eval"])
 

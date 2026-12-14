@@ -14,8 +14,7 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-import robosuite as suite
-from robosuite.controllers import load_composite_controller_config
+from mlpj.lift.experts.output import prepare_output
 
 
 def print_pose_diagnostics(obs, controller):
@@ -36,7 +35,7 @@ def print_pose_diagnostics(obs, controller):
     )
 
 
-def run_episode(env, seed, controller):
+def run_episode(env, seed, controller, output):
     """运行一次固定阶段、位置反馈控制的抓取测试。"""
     np.random.seed(seed)
     obs = env.reset()
@@ -171,12 +170,10 @@ def run_episode(env, seed, controller):
     move(hold_target, gripper=1, steps=30)
 
 
-    output = Path("data/lift/lift_aligned_v1")
-    output.mkdir(parents=True, exist_ok=True)
     episode_path = output / f"episode_{seed:04d}.hdf5"
     temporary_path = episode_path.with_suffix(".tmp")
 
-    with h5py.File(temporary_path, "w") as f:
+    with h5py.File(temporary_path, "x") as f:
         f.create_dataset(
             "observations/images/agentview",
             data=np.stack(images),
@@ -221,6 +218,11 @@ def run_episode(env, seed, controller):
 
 
 def main():
+    args = prepare_output(Path(__file__).stem, collect=True)
+    output = args.output
+    import robosuite as suite
+    from robosuite.controllers import load_composite_controller_config
+
     controller = load_composite_controller_config(
         controller="BASIC", robot="Panda"
     )
@@ -247,12 +249,10 @@ def main():
         results = []
         for seed in range(60):
             print(f"\nEpisode seed={seed}")
-            result = run_episode(env, seed, controller)
+            result = run_episode(env, seed, controller, args.data_dir)
             results.append(result)
             print(json.dumps(result, indent=2))
 
-        output = Path("outputs/lift")
-        output.mkdir(exist_ok=True)
         path = output / "lift_collection_results.json"
         path.write_text(json.dumps(results, indent=2), encoding="utf-8")
 

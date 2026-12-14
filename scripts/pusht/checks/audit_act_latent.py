@@ -8,6 +8,8 @@ import pickle
 import subprocess
 import sys
 
+from mlpj.pusht.decoder import add_decoder_argument, audit_layer, configure_decoder
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -20,6 +22,15 @@ def sha(path):
 
 
 def main(args):
+    os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu_uuid
+    os.environ["ACT_ACTION_DIM"] = "14"
+    upstream = ROOT / "third_party/pusht/RoboDojo/XPolicyLab"
+    sys.path[:0] = [str(ROOT / "src"), str(upstream / "policy/ACT"), str(upstream)]
+    import yaml
+
+    run = args.run_dir.resolve()
+    frozen = yaml.safe_load((run / "parameters.yaml").read_text())
+    decoder_output_layer = audit_layer(run, frozen, args.decoder_output_layer)
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     gpu = subprocess.check_output(["nvidia-smi", "-i", args.gpu_uuid,
@@ -28,13 +39,8 @@ def main(args):
     uuid, used, util = [part.strip() for part in gpu.split(",")]
     if uuid != args.gpu_uuid or int(used) >= 10 or int(util) != 0:
         raise RuntimeError(f"GPU is not idle: {gpu}")
-    os.environ["CUDA_VISIBLE_DEVICES"] = args.gpu_uuid
-    os.environ["ACT_ACTION_DIM"] = "14"
-    upstream = ROOT / "third_party/pusht/RoboDojo/XPolicyLab"
-    sys.path[:0] = [str(ROOT / "src"), str(upstream / "policy/ACT"), str(upstream)]
     import numpy as np
     import torch
-    import yaml
     from torchvision.transforms import Normalize
     from detr.act_policy import ACTPolicy
     from mlpj.pusht.act_data import load_joint_episodes
@@ -45,8 +51,6 @@ def main(args):
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.manual_seed(args.seed)
     np.random.seed(args.seed)
-    run = args.run_dir.resolve()
-    frozen = yaml.safe_load((run / "parameters.yaml").read_text())
     ids = tuple(args.episodes)
     if any(i not in frozen["train_episode_ids"] for i in ids):
         raise ValueError("audit episodes must belong to this checkpoint's training split")
@@ -61,8 +65,11 @@ def main(args):
     checkpoint = run / "policy_best.ckpt"
     policy.load_state_dict(torch.load(checkpoint, map_location="cuda:0", weights_only=True))
     network = policy.model
+    configure_decoder(network, decoder_output_layer)
     normalize = Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
     record = {"seed": args.seed, "episodes": list(ids), "timestep": 0, "chunk_size": 50,
+              "decoder_output_layer": decoder_output_layer,
+              "decoder_sha256": sha(ROOT / "src/mlpj/pusht/decoder.py"),
               "gpu_uuid": uuid, "checkpoint_sha256": sha(checkpoint),
               "parameters_sha256": sha(run / "parameters.yaml"),
               "stats_sha256": sha(run / "dataset_stats.pkl"),
@@ -158,6 +165,7 @@ def main(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run-dir", type=Path, required=True)
+    add_decoder_argument(parser)
     parser.add_argument("--gpu-uuid", required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--episodes", type=int, nargs="+", default=[79, 93])

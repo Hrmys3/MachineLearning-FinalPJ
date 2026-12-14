@@ -1,12 +1,39 @@
 # Lift 项目交接
 
-更新时间：2026-12-05。本文写给没有历史上下文的新会话。先阅读本文，再检查实际文件；不要把计划、历史探索或一次调试成功当成已经完成的正式实验。
+## 独立选择 ACT Decoder 输出层（2026-12-14）
+
+[两个任务的参数入口](README.md#act-decoder-输出层)各自读取本任务的 YAML。Lift 在 [默认配置](configs/lift/default.yaml) 中设置 `model.decoder_output_layer: 0`，即 4 层中的首层。Push-T 的独立默认值为 `-1`。训练和完整流程接受 `--decoder-output-layer 0` 或 `--decoder-output-layer -1`。新权重记录实际层号，独立评测默认 `eval.decoder_output_layer: null`，从 checkpoint 恢复。历史 Lift 权重无字段时沿用首层。评测显式要求的层与记录不符、权重内部多处记录冲突，都会中止。
+
+- [实际模型](third_party/lift/act_lift/detr/models/detr_vae.py)的两个前向分支统一选层，动作头与填充预测头读取同一表示。适配脚本同步更新。[构造与加载](src/mlpj/lift/act_model.py)检查 `detr` 的来源，训练、单轮、批量、调试与多物体评测使用一致的层。专用历史数据流分析仍限定原 50 条、H=2 权重。
+- WSL Python 3.11 的 3 项共享测试和 40 项 Lift 测试通过。`--dry-run` 的训练和评测都带 `0`。在 CPU 上用本机历史 50 条权重（SHA256 `b990a45c…b351fe8`）和合成双相机观测核对，Decoder 堆栈 `[4,1,20,256]`，输出 `[1,20,7]`，与首层经过动作头的最大绝对差为 0。要求末层时会拒绝。小模型反向检查首层选择只有第 1 块有非零动作梯度，末层选择 4 块均有。与[历史数据流诊断](docs/lift/ACT50_H2_DATAFLOW.md)的 15 个采样点一致。
+
+本次未下载、重新训练或运行仿真。首层用于复现既有模型。若要比较性能，需在相同训练划分、种子、更新预算、H 和保持协议下另训末层版本，再用同一批开发初态比较成功率与抬升步数。历史结果不构成两种取层的对照。
+
+## 新克隆的 Lift 运行入口（2026-12-14）
+
+按 [README 的完整流程](README.md#完整运行-lift)操作。`scripts/lift/checks/check_environment.py` 可分阶段检查依赖和原始输入路径。`scripts/lift/tools/run_experiment.py` 从已下载的 PH 数据开始，按顺序核对划分与统计量、建立或验证缓存、准备随机集、训练、评测。两项任务共用 `mlpj.common.preflight` 和 `mlpj.common.experiment`，后者负责输出目录保护、顺序运行、`--dry-run` 和 `run.json`。失败后保留现场，后续阶段不会启动。预览只解析配置和命令。
+
+- README 的 Lift 下载示例固定到本机缓存记录中的社区版本 `b8dea1c1325e538d8989a16d5efaf7d25d8fcaca` 和官方版本 `74fa018461f479cd9fd15b924a16103012096203`。11 个社区文件及官方 HDF5 均与本地下载元数据中的对象校验值一致。本次没有联网获取文件。
+- 默认训练仍为 20 条、2,000 次更新，评测 H=5。`eval.checkpoint: null` 解析到同一配置的训练目录，拒绝 YAML 重复键。训练保存本次的 `parameters.yaml`。独立训练覆盖 `--output` 后，独立评测传该目录的 `--config` 或显式 `--checkpoint`。评测从 checkpoint 中恢复可核对的训练预算、种子和初始化信息。完整入口的示例采用 50 条、H=2、ACT 加规则保持。
+- 短训练、相机预览、源轨迹回放、数据预览和调试评测保护已有输出。旧脚本专家改用 `outputs/lift/experts/<脚本名>/` 或显式 `--output`，自采示范使用独立的 `--data-dir`，拒绝复用已有目录。随机集通过 `--reuse-existing` 校验复用，缺少同名清单或计数、种子、SHA256 不符会中止。[三类物体评测](docs/lift/OBJECT_GENERALIZATION.md)允许显式传入新训练的 50 条模型。省略权重仍按原始模型校验，历史数据流采集仍需原始训练与评测附件。
+
+本轮在 WSL 的现有 Python 3.11 中执行轻量检查，共享 3 项和 Lift 37 项单元测试通过。使用临时目录和现有文件只读核对了划分、两份统计量、70 条轨迹缓存和 100 条初态。两套主线在不带本地大文件的临时源码副本中均可预览，其中 Lift 测试有 1 项因没有真实缓存跳过。另检查了 CLI 帮助、相机预览防覆盖和 README 命令。尚未在新机器上训练或执行 CUDA、相机和闭环验收。后续重跑用新输出目录核对 `run.json`、`eval/metrics.json`、`eval/process_status.json` 和抬升步数统计。以下仍是原合并与历史实验记录。
+
+## 合并时的检查（2026-12-14）
+
+本地 `main` 的合并提交 `6157f87` 以 `21acae1` 和 `226c63d` 为父提交，保留了时间集成实验目录和 Push-T 的 35 个分支提交。与 `21acae1` 相比，Lift 的训练、推理、第三方 ACT、评测代码和配置未改。两个任务分别运行，入口见 [Lift](README.md#lift) 和 [Push-T](README.md#push-t)。
+
+从 `astra` 的 `dc124e6` 按原始内容恢复七个历史研究文件。它们包括[数据流](docs/lift/ACT50_H2_DATAFLOW.md)、[张量索引](docs/lift/ACT50_H2_TENSOR_INDEX.md)、[实验汇总](docs/lift/EXPERIMENT_SUMMARY.md)、[H=5 报告](experiments/lift/budget50_h5_v1/REPORT.md)、[采集入口](scripts/lift/tools/inspect_act_dataflow.py)、[实现](src/mlpj/lift/tools/inspect_act_dataflow.py)和[测试](tests/lift/test_act_dataflow.py)。`dc124e6` 是文件归档来源。历史实验的运行版本、统计口径和数据划分见原报告。
+
+本次在 WSL 的 Python 3.11 环境中运行了 Lift 的 25 项单元测试，全部通过。诊断入口的 `--help`、Panda Lift 无相机重置和 20 步物理检查通过。Numba 缓存指向可写的临时目录。未重新训练或执行相机、CUDA 闭环及历史张量采集。下一步如需采集，先核对原 H=2 checkpoint、初态与输入日志。两套 ACT 均使用顶层 `detr`，请按[分任务测试](docs/REPOSITORY_LAYOUT.md#分任务测试)分别启动解释器。
+
+以下为截至 2026-12-05 的阶段记录。文中的分支状态和“未提交”均指当时的工作区。
 
 ## 维护范围与当前入口
 
 本文维护 Lift 任务的进度、结果、验证和待办；Push-T 进度归 [HANDOFF_PUSHT.md](HANDOFF_PUSHT.md)。Lift 专属更改更新本文；共享代码、目录、环境或协作规则等同时影响两项任务的更改，必须同时更新两份交接，分别记录任务影响和验证限制。运行方法见 [README.md](README.md)，协作规则见 [AGENTS.md](AGENTS.md)。
 
-本次目录重排与交接命名调整以 `1ef5ed2` 为父提交，按用户要求一并纳入本地提交；具体提交号以 `git log` 为准。下文“未提交”描述此前各阶段的状态。第1—20节保留历史记录，不把其中“本轮”“当前环境”或提交授权当成这次会话状态；当前目录与验证以本文开头及第21节为准。历史实验来源提交不因文档改名而改变。
+本次目录重排与交接命名调整以 `1ef5ed2` 为父提交，按用户要求一并纳入本地提交；具体提交号以 `git log` 为准。下文“未提交”描述此前各阶段的状态。第1—20节保留历史记录，不把其中“本轮”“当前环境”或提交授权当成这次会话状态；合并后的目录与验证以本文开头和根 README 为准。历史实验来源提交不因文档改名而改变。
 
 ## ACT 解码器输出层核查（2026-12-02，历史记录）
 

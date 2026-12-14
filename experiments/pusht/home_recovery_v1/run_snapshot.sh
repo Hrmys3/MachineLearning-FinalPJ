@@ -6,10 +6,11 @@ gpu=${2:?GPU UUID required}
 exp=experiments/pusht/home_recovery_v1
 control=experiments/pusht/fixed_layout92_act_v1
 export PUSHT_EVAL_STEPS=1500
+mkdir -p "$(dirname "$suite")"
 mkdir "$suite"
 mkdir "$suite/source"
-cp "$exp"/{SNAPSHOT.md,snapshot_probe.py,score_snapshot.py,run_snapshot.sh} "$control"/{client.py,server.py,push_skill_policy.py,run_development.sh} scripts/pusht/checks/check_act_eval_link.py "$suite/source/"
-python - "$suite" "$gpu" <<'PY'
+cp "$exp"/{SNAPSHOT.md,snapshot_probe.py,score_snapshot.py,run_snapshot.sh} "$control"/{fixed92_paths.py,client.py,server.py,push_skill_policy.py,run_development.sh} scripts/pusht/checks/check_act_eval_link.py "$suite/source/"
+"${SIM_PYTHON:-python}" - "$suite" "$gpu" <<'PY'
 from pathlib import Path
 import hashlib
 import json

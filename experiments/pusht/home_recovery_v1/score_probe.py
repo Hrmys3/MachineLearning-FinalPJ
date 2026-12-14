@@ -16,8 +16,7 @@ HEAD = Path("outputs/pusht/train/multilayout_diverse_v1/head.npz")
 
 def summarize(run):
     verification = json.loads((run / "verified.json").read_text())
-    with HEAD.open("rb") as fp:
-        assert hashlib.file_digest(fp, "sha256").hexdigest() == verification["head_sha256"]
+    assert hashlib.sha256(HEAD.read_bytes()).hexdigest() == verification["head_sha256"]
     with np.load(HEAD) as weights:
         pushes = measure(run, weights["push_bank"])["segments"]
     pushes = {push["stroke"]: push for push in pushes}

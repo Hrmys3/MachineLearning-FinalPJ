@@ -6,20 +6,18 @@ from pathlib import Path as _ProjectPath
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
 
-import sys
-from pathlib import Path
+import argparse
 
 import torch
 
-root = Path("third_party/lift/act_lift").resolve()
-sys.path.insert(0, str(root))
-sys.path.insert(0, str(root / "detr"))
-
-from detr.main import get_args_parser
-from detr.models import build_ACT_model
+from mlpj.lift.act_model import build_lift_model, get_args_parser
+from mlpj.lift.config import add_decoder_argument, load_config
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    add_decoder_argument(parser, default=load_config()['model']['decoder_output_layer'])
+    cli = parser.parse_args()
     torch.manual_seed(42)
 
     # 原版解析器包含必填参数；这里显式提供，不读取外部命令行。
@@ -37,10 +35,11 @@ def main():
     args.dim_feedforward = 1024
     args.enc_layers = 4
     args.dec_layers = 4
+    args.decoder_output_layer = cli.decoder_output_layer
     args.nheads = 8
     args.backbone = "resnet18"
 
-    model = build_ACT_model(args).cuda()
+    model = build_lift_model(args).cuda()
     optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)
     model.train()
 

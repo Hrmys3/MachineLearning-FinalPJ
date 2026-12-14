@@ -9,30 +9,34 @@ import sys
 from pathlib import Path
 
 from audit_act_queries import ROOT, sha
+from mlpj.pusht.decoder import add_decoder_argument, audit_layer, configure_decoder
 
 
 def main(args):
     out = args.output.resolve()
-    out.mkdir(parents=True, exist_ok=False)
     os.environ['CUDA_VISIBLE_DEVICES'] = args.gpu_uuid
     os.environ['ACT_ACTION_DIM'] = '14'
     up = ROOT / 'third_party/pusht/RoboDojo/XPolicyLab'
     sys.path[:0] = [str(ROOT/'src'), str(up/'policy/ACT'), str(up)]
-    import torch
     import yaml
+    run = args.run_dir.resolve()
+    frozen = yaml.safe_load((run/'parameters.yaml').read_text())
+    decoder_output_layer = audit_layer(run, frozen, args.decoder_output_layer)
+
+    import torch
     from detr.act_policy import ACTPolicy
     from mlpj.pusht.act_data import load_joint_episodes
     from mlpj.pusht.act_dataset import PushTACTDataset
     from mlpj.pusht.act_training import valid_act_losses
 
-    run = args.run_dir.resolve()
-    frozen = yaml.safe_load((run/'parameters.yaml').read_text())
+    out.mkdir(parents=True, exist_ok=False)
     assert 79 in frozen['train_episode_ids']
     base = ROOT/'data/pusht/robodojo_demos/1127bda94f17/data/RoboDojo/push_T/arx_x5/data'
     sources = [Path(__file__), Path(__file__).with_name('audit_act_queries.py'),
                run/'parameters.yaml', run/'dataset_stats.pkl', run/'policy_best.ckpt',
                base/'episode_0000079.hdf5', ROOT/'src/mlpj/pusht/act_training.py',
                ROOT/'src/mlpj/pusht/act_dataset.py', ROOT/'src/mlpj/pusht/act_data.py',
+               ROOT/'src/mlpj/pusht/decoder.py',
                *[up/'policy/ACT'/p for p in ('detr/act_policy.py','detr/main.py',
                  'detr/models/transformer.py','detr/models/detr_vae.py')]]
     hashes = {str(p.relative_to(ROOT)): sha(p) for p in sources}
@@ -54,6 +58,7 @@ def main(args):
     torch.backends.cuda.matmul.allow_tf32 = False
     cfg = dict(frozen['model'])
     policy = ACTPolicy(cfg, model_cfg=argparse.Namespace(**cfg)).cuda().train()
+    configure_decoder(policy.model, decoder_output_layer)
     loaded = policy.load_state_dict(torch.load(run/'policy_best.ckpt',map_location='cuda:0',weights_only=True))
     optimizer = policy.configure_optimizers()
     assert len(optimizer.state)==0
@@ -113,6 +118,7 @@ def main(args):
                 'none_tensors':sum(r.get(key,{}).get('none',True) for r in rows)}
     assert all(sha(p)==hashes[str(p.relative_to(ROOT))] for p in sources)
     result = {'scope':'one training-mode batch; fresh optimizer, not historical optimizer replay',
+        'decoder_output_layer':decoder_output_layer,
         'episode':79,'timestep':0,'seed':0,'valid_actions':int((~mask).sum()),
         'sha256':hashes,'load':str(loaded),'torch':torch.__version__,'gpu_uuid':args.gpu_uuid,
         'head':subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
@@ -127,6 +133,7 @@ def main(args):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--run-dir',type=Path,required=True)
+    add_decoder_argument(p)
     p.add_argument('--gpu-uuid',required=True)
     p.add_argument('--output',type=Path,required=True)
     main(p.parse_args())

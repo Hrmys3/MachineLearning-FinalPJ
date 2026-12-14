@@ -2,15 +2,64 @@
 
 本实验在 RoboDojo 三维双 X5 场景中检验一个问题：策略能否从一条成功示范学会同一初态的完整任务？fixed92 是根据官方示范 episode 92 重建的初态。客户端通过实验资产副本的布局槽 0 加载它，并用 manifest 中的 SHA256 校验。官方开发布局 0 是另一组物体位姿。
 
+首次克隆后要从官方示范完成训练与评测，请先走[固定划分主流程](../../../README.md#push-t)。本页记录独立的历史实验。普通 Git 检出不含原始专家示范、训练产物和离线预测等资源，不能仅凭本页的脚本复原历史结果。
+
 ## 模型和示范从哪里来
 
 - 网络来自 RoboDojo 配套 XPolicyLab 的 `policy/ACT`。输入为头部、右腕、左腕三路 RGB 和 14 维机器人状态，动作块含 50 个双臂关节与夹爪目标。项目内独立训练权重，部署须搭配同轮的 `dataset_stats.pkl`。
 - 成功示范位于 `data/pusht/fixed_layout92_expert_v1/episode_0000000.hdf5`。脚本专家使用仿真物体位姿完成 373 个 25 Hz 动作；对应的动作前观测与实际命令用于训练。manifest 记录第 258 步开始持续达标，第 373 步原生成功，最终覆盖 83.54%。同目录的编号 0 是本地示范编号，与官方训练划分分开。专家驱动见 [driver.py](../fixed_layout92_expert_v1/driver.py)。
 - [train.py](train.py) 在这条轨迹上训练 2,000 次更新。绝对目标基线为 `outputs/pusht/train/fixed92_fit_v1/policy_last.ckpt`，残差模型为 `fixed92_residual_v1/policy_last.ckpt`（相同父目录）。后者用块起点实测关节状态编码并还原目标。同一条轨迹上的离线误差衡量拟合；是否完成任务须从相同初态重新闭环。
 
+## 选择源码与复现实验
+
+所有命令在仓库根目录执行。先按[环境说明](../../../env/pusht/README.md)分别准备训练、策略与仿真依赖。用 `nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv` 查看当前设备，`GPU_INDEX` 与 `PUSHT_GPU_UUID` 使用同一张空闲卡的物理编号和完整 UUID。
+
+[路径约定](fixed92_paths.py)默认使用 `third_party/pusht/RoboDojo` 及其中的 `XPolicyLab`。有独立检出时，把 `ROBODOJO_ROOT` 设为配套 RoboDojo 根目录，包含 `Assets/` 与 `XPolicyLab/`。直接运行 Python 入口时，也可以用 `PUSHT_ROBODOJO_ROOT` 优先指定该目录。批量开发脚本用 `ROBODOJO_ROOT` 统一两端。若同时设置两个变量，请让它们指向同一检出。项目的数据和输出路径始终从本仓库定位。
+
+### 可选的专家重建
+
+在 Isaac 环境中准备好官方 episode 92、布局模板 `Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_8.json` 和 X5 资产后，可以独立录制专家。下例使用新目录，将布局、临时资产链接、轨迹和运行代码副本保存在实验输出中。
+
+```bash
+p=experiments/pusht/fixed_layout92_expert_v1
+export PUSHT_FIXED92_EXPERT_RUN=outputs/pusht/checks/fixed92_expert_new
+env -u CUDA_VISIBLE_DEVICES python "$p/reconstruct.py" \
+  --device-id "${GPU_INDEX:?}" --gpu-uuid "${PUSHT_GPU_UUID:?}" \
+  --output "$PUSHT_FIXED92_EXPERT_RUN"
+python -m json.tool "$PUSHT_FIXED92_EXPERT_RUN/replay/result.json"
+```
+
+仅当专家满足原生成功、连续覆盖成功和最终覆盖率至少 80% 时才可打包。下例把新录制结果保存在单独目录。若迁移已有专家运行，需让 `upstream/` 中的链接在目标机器上有效，并保留对应的布局文件。
+
+```bash
+python experiments/pusht/fixed_layout92_expert_v1/package_demo.py \
+  "${PUSHT_FIXED92_EXPERT_RUN:?}" --output data/pusht/fixed92_expert_new
+```
+
+重新录制的轨迹可能具有不同长度或哈希。历史训练入口只接受原来的 373 帧示范，SHA256 为 `ffa4a476d3b5996c555ff511a7ac9aa362b0639f2a23a936c87a666c5b9a158c`。不要覆盖原始示范或将新轨迹当作该历史输入。以下步骤需要原始示范与配套 `manifest.json`。回到历史实验时，将 `PUSHT_FIXED92_EXPERT_RUN` 指向对应的专家运行目录，或取消该变量使用默认的 `outputs/pusht/checks/push92_expert_aujnbr8m`。
+
+### 使用历史示范训练与分析
+
+fixed92 的两个 ACT 默认使用第 7 层输出（`--decoder-output-layer -1`）。首层对照用 `--decoder-output-layer 0` 重新训练，并选择新输出目录。训练会在 `parameters.yaml` 写入实际取层 `decoder_output_layer` 和 Decoder 源码信息 `decoder_source`。离线分析、纠错特征缓存和服务都从训练目录读取，显式传值时还会核对是否相符。双模型融合要求两份训练记录与单模型离线报告取层一致，服务会在 `protocol.json` 记录实际配置。
+
+旧 fixed92 权重可能没有取层记录或配套源码差异。先核对当时的训练源码或记录，确认后在 `analyze.py`、`build_correction_cache.py` 和 `server.py` 上显式传入对应值，例如已确认末层时加 `--decoder-output-layer -1`。这时脚本会警告取层由使用者声明，保留历史产物原样。仅凭权重形状无法判断取层。无法核实时请勿推断旧模型的配置。
+
+准备好原始示范后，在训练环境中先检查样本，再训练 absolute 模型。分析入口读取该轮保存的中间权重和末次权重，生成服务端使用的离线报告。以下目录和报告文件应尚不存在。已有配套产物时可直接进入闭环步骤。
+
+```bash
+p=experiments/pusht/fixed_layout92_act_v1
+model=outputs/pusht/train/fixed92_fit_v1
+python "$p/train.py"
+python "$p/train.py" --decoder-output-layer -1 --gpu-uuid "${PUSHT_GPU_UUID:?}" --output "$model"
+python "$p/analyze.py" "${PUSHT_GPU_UUID:?}" --checkpoint-dir "$model" \
+  --report outputs/pusht/fixed92_recipe/offline.json
+```
+
+训练 residual 时给 `train.py` 加 `--action-representation residual`，改用新的模型目录和离线报告文件。评测时服务端传匹配的 `--offline-report`，两端传相同的 `--checkpoint-dir`。历史融合用的报告绑定了当时两份模型和统计量的哈希，新训练的权重即使示范相同也不能沿用该报告。
+
 ## 运行单布局闭环
 
-在仓库根目录运行。先准备本机实验资源，包括配套 XPolicyLab 检出、固定布局资产副本、训练目录中的配置/权重/统计量，以及服务端校验用的 `outputs/pusht/fixed92_recipe/offline.json`。实验入口绑定了本机上游检出位置，迁移到其他机器时须核对 [server.py](server.py)、[client.py](client.py) 和训练入口的路径。每轮使用新输出目录；两端各自在使用 GPU 前用 `nvidia-smi` 核对显存、利用率和 UUID。
+单布局客户端核对专家目录下 `upstream/Assets/Eval_Layout/RoboDojo/arx_x5/0/push_T_0.json` 与示范清单，直接使用仓库的[评测客户端](../../../scripts/pusht/checks/check_act_eval_link.py)。服务端需要配套的模型配置、权重、统计量与离线报告。每轮使用新输出目录。
 
 终端 A 使用策略服务环境。下面选择已有 absolute 权重，每步重新推理，仅约束左臂 link8 指尖的 XY 目标速度：
 
@@ -31,7 +80,7 @@ env -u CUDA_VISIBLE_DEVICES bash scripts/pusht/tools/with_webrtc.sh "$PUBLIC_IP"
   --execution-horizon 1 --share-policy-gpu
 ```
 
-无约束对照去掉服务端的 `--left-tip-xy-speed`，两端同时更换输出路径。退出后核对双端 `result.json`、`server/protocol.json`、实际前向次数、`client/step_events.jsonl` 和 `client/head.mp4`。Windows WebRTC 客户端需要可达的 TCP 49100 和 UDP 47998；普通 SSH 登录本身不转发 UDP 媒体。
+客户端结束后，在终端 A 按 Ctrl+C 让策略服务写出最终结果。无约束对照去掉服务端的 `--left-tip-xy-speed`，两端同时更换输出路径。退出后核对双端 `result.json`、`server/protocol.json`、实际前向次数、`client/step_events.jsonl` 和 `client/head.mp4`。Windows WebRTC 客户端需要可达的 TCP 49100 和 UDP 47998；普通 SSH 登录本身不转发 UDP 媒体。
 
 ## 如何解释对照
 
@@ -50,6 +99,8 @@ env -u CUDA_VISIBLE_DEVICES bash scripts/pusht/tools/with_webrtc.sh "$PUBLIC_IP"
 [tip_xy.py](tip_xy.py) 用关节正运动学计算左夹爪 link8 最前端面中心，计入腕部旋转和夹爪开合。0.05 m/s 对应相邻命令间最多 2 mm。该约束针对命令端点；判断推动是否更轻，要另算实测尖端 XY 速度、腕部角速度以及 T 块峰速，并检查完整回合的覆盖率。应用记录与任务结果以各次运行的源码快照和双端产物为准。
 
 ## 固定布局局部动作头
+
+训练以下局部动作头还需历史备份 `outputs/pusht/checks/fixed92_fusion_offline_v1/{report.json,predictions.npz}`。上面的 `analyze.py` 只生成单模型报告。双模型融合服务需要上述融合报告，使用局部动作头时还要提供与 `head.npz` 同目录的 `report.json`。
 
 三个候选复用冻结的两个 ACT 和现有离线预测。CPU 拟合高斯径向基函数的线性读出，以示范中每隔两帧的观察特征为中心。输入含关节状态、75/25 ACT 的预测与头部、左腕图像中的红色空间分布，输出为用于三帧重叠的三个位置。额外阶段特征使用自重置起的步数，依赖示范时序。训练输入只含本地固定布局成功示范；检查所需原始固定布局数据、推理缓存和仓库相对路径后，从根目录运行：
 
@@ -99,12 +150,13 @@ PYTHONPATH=src OPENBLAS_NUM_THREADS=1 python "$p/train_terminal.py" \
 
 对照沿用固定示范上训练的 visual 头、absolute/residual ACT 权重、75/25 融合和三帧同时间预测加权。候选用训练示范拟合物体坐标系下的接触效果。在线从三路 RGB 估计 T 与垫的姿态，选择推面和手臂，再用阻尼逆运动学生成命令。ACT 在活动臂上提供受限的关节先验。候选的任务规划和主要位移由几何控制器决定，报告中应将其标为混合策略。官方初态文件仅由评分客户端读取。
 
-首次复现须具备固定示范、冻结的两个 ACT checkpoint、visual 头和本项目的训练示范。下面在仓库根目录运行。将 POLICY_PYTHON 与 SIM_PYTHON 指向策略与仿真环境的解释器，ROBODOJO_ROOT 指向带官方资产的 RoboDojo 仓库，PUSHT_STREAM_HOST 指向 Windows 客户端可访问的服务器地址。DEMO_DIR 指向官方 HDF5 所在目录。不同实验始终使用新的输出目录名。
+训练接触模板须具备固定专家的 `replay/step_events.jsonl`、visual 头及报告和官方训练示范。已有完整模型、对应离线报告、模板和模板报告时可以只运行最后的开发命令。官方布局评测直接读取 `ROBODOJO_ROOT` 中的布局，无需固定专家目录。将 `POLICY_PYTHON` 与 `SIM_PYTHON` 指向策略与仿真环境的解释器，`PUSHT_STREAM_HOST` 指向 Windows 客户端可访问的服务器地址。不同实验始终使用新的输出目录名。
 
 ```bash
 p=experiments/pusht/fixed_layout92_act_v1
 root=outputs/pusht/checks/multilayout_v1
-export PYTHONPATH="$ROBODOJO_ROOT:src${PYTHONPATH:+:$PYTHONPATH}"
+export ROBODOJO_ROOT="${ROBODOJO_ROOT:-third_party/pusht/RoboDojo}"
+DEMO_DIR=data/pusht/robodojo_demos/1127bda94f17/data/RoboDojo/push_T/arx_x5/data
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 for mode in cache paired diverse feedback; do
     "$POLICY_PYTHON" "$p/train_push_skills.py" --mode "$mode" --data "$DEMO_DIR" \
@@ -115,6 +167,8 @@ bash "$p/run_development.sh" 4 outputs/pusht/train/multilayout_feedback_v1/head.
 ```
 
 cache 只抽取和缓存 train50 训练轨迹的接触窗口。paired 使用固定专家轨迹，diverse 合并 train50 的经验接触模板，feedback 在闭爪窗口上拟合推头位移、偏心力臂和物体平面运动的映射。窗口允许重叠。开发组每回合独立重置，25 Hz，每步推理，最多 600 个动作。逐动作记录、视频和评分在各轮的 client 子目录，verified.json 校验初态文件、策略绑定和实际命令。
+
+`run_development.sh` 可在命令末尾加 `--decoder-output-layer -1` 或 `--decoder-output-layer 0`，仅传给策略服务。间接调用该脚本的批处理可设置 `PUSHT_FIXED92_DECODER_OUTPUT_LAYER`，命令行优先。使用旧融合权重时须先确认两个模型的训练取层，再作统一声明。
 
 可选部署对照在上述评测命令末尾加 `--compact-transit`。它用同一接触模板权重将换推面时的指尖过渡高度从 0.835 m 改为 0.809 m，并缩短远离桌面的进出时间。推物阶段沿用原步长。结果须另开目录，单独报告。运行结束后 `client/head.mp4` 为头部视角视频。连续覆盖指标中的 `first_sustained` 记录合格窗口的第一步，确认时刻为该值加 9。
 

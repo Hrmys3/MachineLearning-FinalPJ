@@ -4,10 +4,20 @@ import os as _project_os
 from pathlib import Path as _ProjectPath
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
+import argparse
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
+parser = argparse.ArgumentParser(description="检查 Lift 渲染和图像方向，已有图片不覆盖")
+parser.add_argument("--output", type=Path, default=Path("outputs/lift"))
+output = parser.parse_args().output
+raw = output / "lift_camera_raw.png"
+flipped = output / "lift_camera_flipped.png"
+if raw.exists() or flipped.exists():
+    parser.error("相机检查图已存在，请用 --output 指定其他目录")
+
 import robosuite as suite
 from robosuite.controllers import load_composite_controller_config
 
@@ -45,12 +55,13 @@ try:
     print("Pixel range:", frame.min(), frame.max())
     print("Pixel standard deviation:", float(frame.std()))
 
-    output = Path("outputs/lift")
-    output.mkdir(exist_ok=True)
+    output.mkdir(parents=True, exist_ok=True)
 
     # 同时保存原图与上下翻转版本，方便核对相机图像方向。
-    Image.fromarray(frame).save(output / "lift_camera_raw.png")
-    Image.fromarray(np.flipud(frame)).save(output / "lift_camera_flipped.png")
+    with raw.open("xb") as file:
+        Image.fromarray(frame).save(file, format="PNG")
+    with flipped.open("xb") as file:
+        Image.fromarray(np.flipud(frame)).save(file, format="PNG")
 
     print("PASS: camera frames saved to", output.resolve())
 

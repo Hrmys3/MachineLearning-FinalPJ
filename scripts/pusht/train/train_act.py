@@ -12,6 +12,8 @@ import subprocess
 import sys
 import time
 
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder, decoder_source, pinned_revision
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -73,6 +75,8 @@ def main(args):
     result = {"ok": False, "scope": "formal fixed-split ACT training", "budget": args.budget}
     started = time.perf_counter()
     try:
+        revision = pinned_revision(upstream)
+        source = decoder_source(upstream)
         # Acquire the checked idle GPU immediately; do not leave a long checksum race window.
         if not args.prepare_only:
             if not args.gpu_uuid:
@@ -100,7 +104,7 @@ def main(args):
         source_dir = out / "sources"
         source_dir.mkdir()
         for path in [Path(__file__), split_path, *(ROOT / "src/mlpj/pusht" / name for name in
-                      ("act_data.py", "act_dataset.py", "act_training.py", "plot_training.py", "residual_data.py", "act_sampling.py", "act_checkpoint.py"))]:
+                      ("decoder.py", "act_data.py", "act_dataset.py", "act_training.py", "plot_training.py", "residual_data.py", "act_sampling.py", "act_checkpoint.py"))]:
             shutil.copy2(path, source_dir / path.name)
         data_hashes = {str(i): digest(base / f"episode_{i:07d}.hdf5") for i in train_ids + valid_ids}
         with (out / "dataset_stats.pkl").open("wb") as file:
@@ -115,6 +119,7 @@ def main(args):
                          camera_names=list(ACT_CAMERA_NAMES))
         for key, value in overrides.items():
             setattr(cfg, key, value)
+        diff = subprocess.check_output(["git", "diff", "HEAD"], cwd=upstream)
         parameters = {"action_representation": args.action_representation, "budget": args.budget, "seed": args.seed, "updates": args.updates,
                       "val_every": args.val_every, "batch_size": args.batch_size,
                       "validation_batch_size": args.validation_batch_size or args.batch_size,
@@ -132,17 +137,19 @@ def main(args):
                       "model": vars(cfg), "split_sha256": digest(split_path), "data_sha256": data_hashes,
                       "source_sha256": {p.name: digest(p) for p in source_dir.iterdir()},
                       "head": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
-                      "xpolicylab_head": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=upstream, text=True).strip(),
-                      "xpolicylab_diff_sha256": hashlib.sha256(subprocess.check_output(["git", "diff", "HEAD"], cwd=upstream)).hexdigest(),
+                      "decoder_output_layer": args.decoder_output_layer,
+                      "decoder_source": source,
+                      "xpolicylab_head": revision,
+                      "xpolicylab_diff_sha256": hashlib.sha256(diff).hexdigest(),
                       "torch": str(torch.__version__), "numpy": str(np.__version__)}
         (out / "parameters.yaml").write_text(yaml.safe_dump(parameters, allow_unicode=True, sort_keys=False))
-        (source_dir / "xpolicylab.diff").write_text(subprocess.check_output(["git", "diff", "HEAD"], cwd=upstream, text=True))
+        (source_dir / "xpolicylab.diff").write_bytes(diff)
 
         if args.prepare_only:
             result.update(ok=True, prepared=True, train_count=len(train_ids), valid_count=len(valid_ids),
                           train_frames=sum(len(train.episodes[i][0]) for i in train_ids))
             return 0
-        print(f"[start] budget={args.budget} train_episodes={len(train_ids)} "
+        print(f"[start] budget={args.budget} decoder_output_layer={args.decoder_output_layer} train_episodes={len(train_ids)} "
               f"train_frames={sum(len(train.episodes[i][0]) for i in train_ids)} "
               f"valid_episodes={len(valid_ids)} valid_positions={len(valid)} "
               f"updates={args.updates} batch={args.batch_size} seed={args.seed} "
@@ -155,6 +162,7 @@ def main(args):
         torch.manual_seed(args.seed)
         np.random.seed(args.seed)
         policy = ACTPolicy(overrides, model_cfg=cfg).cuda()
+        configure_decoder(policy.model, args.decoder_output_layer)
         optimizer = policy.configure_optimizers()
         rng = np.random.default_rng(args.seed)
 
@@ -191,10 +199,10 @@ def main(args):
         if args.resume_from:
             previous = args.resume_from.resolve()
             prior_parameters = yaml.safe_load((previous / "parameters.yaml").read_text())
-            for key in ("budget", "seed", "updates", "val_every", "batch_size", "action_representation",
+            for key in ("decoder_output_layer", "decoder_source", "budget", "seed", "updates", "val_every", "batch_size", "action_representation",
                         "early_probability", "early_frames", "split_sha256", "data_sha256", "source_sha256",
                         "milestone_updates", "validation_batch_size", "sampling_block_size", "xpolicylab_head", "xpolicylab_diff_sha256", "torch", "numpy"):
-                if prior_parameters[key] != parameters[key]:
+                if prior_parameters.get(key) != parameters[key]:
                     raise ValueError(f"resume configuration/source mismatch: {key}")
             for key, value in parameters["model"].items():
                 if key != "ckpt_dir" and prior_parameters["model"][key] != value:
@@ -274,6 +282,7 @@ def main(args):
         gc.collect()
         torch.cuda.empty_cache()
         restored = ACTPolicy(overrides, model_cfg=cfg)
+        configure_decoder(restored.model, args.decoder_output_layer)
         restored.load_state_dict(torch.load(out / "policy_last.ckpt", map_location="cpu", weights_only=True))
         restored.cuda().eval()
         sample = train.get_at(train_ids[0], 0)
@@ -283,6 +292,10 @@ def main(args):
             raise RuntimeError("checkpoint reload inference invalid")
         result.update(ok=True, updates=stop_update, planned_updates=args.updates,
                       training_complete=stop_update == args.updates, resumed_from_update=start_update, best_update=best_update, best_valid_l1=best_l1,
+                      decoder_output_layer=args.decoder_output_layer,
+                      parameters_sha256=digest(out / "parameters.yaml"),
+                      stats_sha256=digest(out / "dataset_stats.pkl"),
+                      best_checkpoint_sha256=digest(out / "policy_best.ckpt"),
                       checkpoint_sha256=digest(out / "policy_last.ckpt"),
                       prediction_shape=list(pred.shape), physical_index=int(index),
                       peak_allocated_mib=torch.cuda.max_memory_allocated() / 1024**2,
@@ -302,6 +315,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--budget", choices=("train20", "train50"), required=True)
     parser.add_argument("--output", type=Path, required=True)
+    add_decoder_argument(parser, training=True)
     parser.add_argument("--gpu-uuid")
     parser.add_argument("--max-existing-gpu-mib", type=int, default=9,
                         help="existing GPU memory ceiling; increase only with explicit sharing authorization")

@@ -29,6 +29,21 @@ replacements = {
         "self.encoder_action_proj = nn.Linear(7, hidden_dim)",
     "self.encoder_joint_proj = nn.Linear(14, hidden_dim)":
         "self.encoder_joint_proj = nn.Linear(9, hidden_dim)",
+    "state_dim, num_queries, camera_names):":
+        "state_dim, num_queries, camera_names, decoder_output_layer=0):",
+    "self.num_queries = num_queries":
+        "self.num_queries = num_queries\n"
+        "        if type(decoder_output_layer) is not int or decoder_output_layer not in (0, -1):\n"
+        "            raise ValueError('decoder_output_layer must be 0 or -1')\n"
+        "        self.decoder_output_layer = decoder_output_layer",
+    "num_queries=args.num_queries,":
+        "num_queries=args.num_queries,\n"
+        "        decoder_output_layer=getattr(args, 'decoder_output_layer', 0),",
+    "self.additional_pos_embed.weight)[0]": "self.additional_pos_embed.weight)",
+    "self.pos.weight)[0]": "self.pos.weight)",
+    "a_hat = self.action_head(hs)":
+        "hs = hs[self.decoder_output_layer]  # [layer, batch, query, hidden]\n"
+        "        a_hat = self.action_head(hs)",
 }
 for old, new in replacements.items():
     assert old in text, f"找不到预期源码: {old}"

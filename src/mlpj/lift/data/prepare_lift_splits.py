@@ -6,12 +6,35 @@ from pathlib import Path as _ProjectPath
 from mlpj.common.paths import PROJECT_ROOT as _PROJECT_ROOT
 _project_os.chdir(_PROJECT_ROOT)
 
+import argparse
 import json
 from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq
 
+
+def save_or_verify(path, expected):
+    """仓库已有的划分与统计量只做复核，容忍浮点归约的舍入差异。"""
+    if path.exists():
+        actual = json.loads(path.read_text())
+        if actual.keys() != expected.keys():
+            raise ValueError(f"{path} 的字段与当前数据不一致，不自动覆盖")
+        for key, value in expected.items():
+            if key in {"state_mean", "state_std", "action_mean", "action_std"}:
+                same = (np.shape(actual[key]) == np.shape(value)
+                        and np.allclose(actual[key], value, atol=1e-12, rtol=1e-12))
+            else:
+                same = actual[key] == value
+            if not same:
+                raise ValueError(f"{path} 的 {key} 与当前数据不一致，不自动覆盖")
+        print("Verified existing:", path)
+        return
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(expected, stream, indent=2)
+
+
+argparse.ArgumentParser(description=__doc__).parse_args()
 root = Path("data/lift/robomimic_mt4_ph")
 output = Path("data/lift/lift_act")
 output.mkdir(parents=True, exist_ok=True)
@@ -50,13 +73,7 @@ assert not set(train_pool) & set(valid)
 assert not set(train_pool) & set(heldout)
 assert not set(valid) & set(heldout)
 
-# 防止以后意外覆盖成另一组划分。
-split_path = output / "splits.json"
-if split_path.exists():
-    assert json.loads(split_path.read_text()) == splits, \
-        "已有划分不同，请先检查，不自动覆盖。"
-else:
-    split_path.write_text(json.dumps(splits, indent=2), encoding="utf-8")
+save_or_verify(output / "splits.json", splits)
 
 episodes = {}
 for path in sorted((root / "data").rglob("*.parquet")):
@@ -97,10 +114,10 @@ for budget in (20, 50):
         "action_std": np.maximum(actions.std(axis=0), 1e-2).tolist(),
     }
     path = output / f"stats_train_{budget}.json"
-    path.write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    save_or_verify(path, stats)
     print(f"train_{budget}: {budget} episodes, {len(rows)} frames")
 
 print("valid:", len(valid))
 print("heldout:", len(heldout))
-print("PASS: splits and training-only statistics saved.")
+print("PASS: splits and training-only statistics verified or saved.")
 print("Output:", output.resolve())

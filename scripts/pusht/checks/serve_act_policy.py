@@ -10,6 +10,9 @@ import shutil
 import subprocess
 import sys
 import time
+import warnings
+
+from mlpj.pusht.decoder import add_decoder_argument, configure_decoder, decoder_source, pinned_revision, verify_training
 
 ROOT = Path(__file__).resolve().parents[3]
 UPSTREAM = ROOT / 'third_party/pusht/RoboDojo/XPolicyLab'
@@ -32,10 +35,16 @@ def bind_checkpoint(checkpoint_dir, output, choice, training_result):
         raise ValueError(f'invalid training result or missing model artifacts: {checkpoint}')
     checkpoint_hash = digest(checkpoint)
     last = checkpoint_dir / 'policy_last.ckpt'
-    if not last.is_file() or digest(last) != training_result['checkpoint_sha256']:
+    if not last.is_file() or (checkpoint_hash if choice == 'last' else digest(last)) != training_result['checkpoint_sha256']:
         raise ValueError('last checkpoint differs from training result')
     if choice == 'best' and training_result.get('best_update') is None:
         raise ValueError('best checkpoint has no recorded best update')
+    if choice == 'best':
+        if 'best_checkpoint_sha256' in training_result or 'decoder_output_layer' in training_result:
+            if checkpoint_hash != training_result.get('best_checkpoint_sha256'):
+                raise ValueError('best checkpoint differs from training result')
+        else:
+            warnings.warn('Legacy result has no best checkpoint hash; verify against the original manifest')
     model_dir = output / 'model_binding'
     model_dir.mkdir()
     (model_dir / 'policy_last.ckpt').symlink_to(checkpoint)
@@ -58,13 +67,7 @@ def main(args):
     for key in ('NO_PROXY', 'no_proxy'):
         os.environ[key] = ','.join(filter(None, [os.environ.get(key, ''), '127.0.0.1', 'localhost']))
     sys.path[:0] = [str(UPSTREAM.parent), str(UPSTREAM / 'policy/ACT'), str(UPSTREAM)]
-    import numpy as np
-    import torch
-    import torchvision
-    import websockets
     import yaml
-    from client_server.ws.model_server import PolicyServer, PolicyServerConfig
-    from XPolicyLab.policy.ACT.model import Model
 
     result = {'ok': False, 'scope': 'real ACT bounded WebSocket diagnostic', 'max_actions': args.max_actions,
               'forward_events': [],
@@ -73,6 +76,11 @@ def main(args):
     try:
         frozen = yaml.safe_load((args.checkpoint_dir / 'parameters.yaml').read_text())
         training_result = json.loads((args.checkpoint_dir / 'result.json').read_text())
+        layer = verify_training(args.checkpoint_dir, frozen, training_result, args.decoder_output_layer)
+        revision = pinned_revision(UPSTREAM)
+        if revision != frozen.get('xpolicylab_head'):
+            raise ValueError('XPolicyLab revision differs from training')
+        source = decoder_source(UPSTREAM)
         # 上游ACT内部固定读取policy_last.ckpt；用本次输出内的链接绑定实际选中的权重。
         model_dir, checkpoint_name, checkpoint_hash = bind_checkpoint(
             args.checkpoint_dir, args.output, args.checkpoint, training_result)
@@ -85,15 +93,24 @@ def main(args):
         representation = frozen.get('action_representation', 'absolute')
         if representation not in ('absolute', 'residual'):
             raise ValueError(representation)
+        import numpy as np
+        import torch
+        import torchvision
+        import websockets
+        from client_server.ws.model_server import PolicyServer, PolicyServerConfig
+        from XPolicyLab.policy.ACT.model import Model
+
         protocol = {'max_existing_gpu_mib': args.max_existing_gpu_mib, 'max_existing_gpu_utilization': args.max_existing_gpu_utilization, 'execution_horizon': horizon, 'action_representation': representation, 'checkpoint_name': checkpoint_name, 'checkpoint_sha256': checkpoint_hash,
+                    'decoder_output_layer': layer, 'decoder_source': source,
+                    'parameters_sha256': digest(args.checkpoint_dir / 'parameters.yaml'),
                     'stats_sha256': digest(args.checkpoint_dir / 'dataset_stats.pkl'),
                     'max_actions': args.max_actions, 'model': config, 'gpu_uuid': args.gpu_uuid, 'cudnn_allow_tf32': False,
                     'matmul_allow_tf32': False, 'python': sys.version, 'torch': str(torch.__version__),
                     'torchvision': str(torchvision.__version__), 'websockets': websockets.__version__,
-                    'xpolicylab_head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=UPSTREAM, text=True).strip()}
-        assert protocol['xpolicylab_head'] == frozen['xpolicylab_head']
+                    'xpolicylab_head': revision}
         (args.output / 'protocol.json').write_text(json.dumps(protocol, indent=2) + '\n')
         shutil.copy2(__file__, args.output / 'server_source.py')
+        shutil.copy2(ROOT / 'src/mlpj/pusht/decoder.py', args.output / 'decoder.py')
         if not (Path(torch.hub.get_dir()) / 'checkpoints/resnet18-f37072fd.pth').is_file():
             raise FileNotFoundError('ResNet18 cache missing')
         torch.set_num_threads(4)
@@ -111,6 +128,7 @@ def main(args):
         torch.manual_seed(0)
         torch.cuda.reset_peak_memory_stats()
         model = Model(config)
+        configure_decoder(model.model.policy.model, layer)
         model.model.query_frequency = horizon
         anchor = np.zeros(14, dtype=np.float32)
         original_post_process = model.model.post_process
@@ -226,6 +244,7 @@ def main(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    add_decoder_argument(parser)
     parser.add_argument('--checkpoint-dir', type=Path, required=True)
     parser.add_argument('--checkpoint', choices=('best', 'last'), default='last',
                         help='select training checkpoint; last preserves diagnostic runs')

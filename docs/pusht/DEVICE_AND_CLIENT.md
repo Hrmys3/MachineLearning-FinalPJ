@@ -1,10 +1,10 @@
 # Push-T设备配置与客户端环境检查
 
-当前验收覆盖固定布局稳定性、低层动作及真实EvalEnv到独立假策略的一次动作，详见下方各阶段记录；两条示范和CPU ACT数据组件见[数据与ACT适配](DATA_AND_ACT.md)。真实ACT模型计算与完整闭环仍待执行。
+本文记录早期的固定布局、设备和假策略通信检查。后续入口分别见[数据与 ACT 适配](DATA_AND_ACT.md)、[真实模型联通](ACT_EVAL_LINK.md)和[完整闭环评测](EVAL_PROTOCOL.md)。
 
 ## 固定源码
 
-RoboDojo使用f57e1633ffed59761bc8e568cfe7530c4b33381c，CuRobo使用d17b54ce32cba095c0b000c4c58777075d11de0e，XPolicyLab使用5d0be1499634d3176258c8f2e31f5fe816497b0a。已通过git merge-base确认XPolicyLab包含官方要求的bb9a0b5修复提交；没有使用--remote追踪新版本，也未修改XPolicyLab源码。
+RoboDojo 固定在 `f57e1633ffed59761bc8e568cfe7530c4b33381c`，CuRobo 固定在 `d17b54ce32cba095c0b000c4c58777075d11de0e`，XPolicyLab 固定在 `5d0be1499634d3176258c8f2e31f5fe816497b0a`。早期设备验证使用包含 `bb9a0b5` 修复的原始 XPolicyLab。项目入口按训练记录[选择 Decoder 输出层](DATA_AND_ACT.md#decoder末层输出修复)，原版检出可直接使用。
 
 ## 设备问题与补丁
 
@@ -81,17 +81,20 @@ python scripts/pusht/checks/check_policy_transport.py \
 
 ## 真实EvalEnv到本机假策略的单步检查（2026-11-07）
 
-两进程分别使用已有策略Python环境与`pusht_sim`仿真环境。先在终端A启动只监听回环地址的确定性策略服务；服务端的端口写入新输出目录。终端B先实时核查待用GPU的编号、完整UUID、显存和利用率，再运行仿真检查。示例命令均在仓库根目录执行；每次换新输出目录，仿真脚本在导入Isaac前再次核查GPU必须低于10MiB且利用率为0%。
+两进程分别使用已有策略Python环境与 Isaac 仿真环境。先在终端A启动只监听回环地址的确定性策略服务；服务端的端口写入新输出目录。终端B先实时核查待用GPU的编号、完整UUID、显存和利用率，再运行仿真检查。示例命令均在仓库根目录执行；每次换新输出目录，仿真脚本在导入Isaac前再次核查GPU必须低于10MiB且利用率为0%。
+
+按[设备选择](../../README.md#选择解释器和-gpu)在对应终端中设置变量。等待终端 A 写入 `port.json` 后再执行终端 B 的命令。
 
 ```bash
 python scripts/pusht/checks/serve_dummy_policy.py \
   --output outputs/pusht/checks/eval_link_server_new
 
 nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv
+PORT=$(python -c 'import json, urllib.parse; print(urllib.parse.urlsplit(json.load(open("outputs/pusht/checks/eval_link_server_new/port.json"))["url"]).port)')
 python scripts/pusht/checks/check_eval_link.py \
   --output outputs/pusht/checks/eval_link_sim_new \
-  --device-id <GPU_INDEX> --gpu-uuid <GPU_UUID> \
-  --port <PORT_FROM_SERVER_PORT_JSON>
+  --device-id "${SIM_GPU_INDEX:?}" --gpu-uuid "${SIM_GPU_UUID:?}" \
+  --port "${PORT:?}"
 ```
 
 仿真结束后在终端A按Ctrl+C结束服务以写出其`result.json`。当前机器实测v2：`outputs/pusht/checks/eval_link_sim_20261107_v2/result.json`为ok:true、退出码0；服务端`outputs/pusht/checks/eval_link_server_20261107_v2/result.json`记录reset 1次、动作请求1次、三路640×480×3 uint8相机数据均有限。仿真端通过真实EvalEnv读取观测、经真实WsModelClient发送、接收14维joint动作并调用`take_action`；采样间隔10个物理步，左臂首关节由约0增加至0.008826rad，目标增量0.01rad。GPU3结束后为5MiB、0%。日志未见`[Error]`或Traceback。第一轮v1虽实际完成动作，但结果写在`app.close()`之后而未落盘，相机摘要还误读为`colors`；已修正并用v2重新验收，不把v1计为通过。
