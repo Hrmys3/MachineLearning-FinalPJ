@@ -8,6 +8,22 @@
 
 本次目录重排与交接命名调整以 `1ef5ed2` 为父提交，按用户要求一并纳入本地提交；具体提交号以 `git log` 为准。下文“未提交”描述此前各阶段的状态。第1—20节保留历史记录，不把其中“本轮”“当前环境”或提交授权当成这次会话状态；当前目录与验证以本文开头及第21节为准。历史实验来源提交不因文档改名而改变。
 
+## ACT 解码器输出层核查（2026-12-02，历史记录）
+
+Push-T 静态审查时发现 Lift 也有相同风险。`third_party/lift/act_lift/detr/models/transformer.py` 开启了 `return_intermediate_dec`，按浅到深堆叠各层标准化输出。`detr_vae.py` 的图像与无图像分支均选取 `[0]`。当天只读核对源码，未改变 Lift 配置、代码或权重。Push-T 的七层模型和 108 个参数张量的梯度证据只适用于该次 Push-T 诊断。
+
+后续 Lift 对 50 条示范、H=2 的四层模型做了独立诊断。15 个推理样本的动作头输入与第一层输出统计相符，训练副本后三层共 54 个参数张量的梯度全为零。详细范围见本文后面的数据流记录。若要比较末层输出，应单独训练和评测，历史权重及成绩仍按原实现解释。
+
+## Push-T分支与共享文档同步（2026-11-07，历史记录）
+
+`.gitattributes`仅对`env/pusht/*.patch`关闭空白检查：统一diff的空白上下文行含必需空格，不按普通源码尾空格处理；其余源码与文档仍做正常diff检查。
+
+用户授权更新README、交接等文档并提交现有Push-T改动；已从`0fdbaa9f2b5283f8a4239ea1aba74a92741c5c74`创建`pusht`分支，`main`保留创建点Lift基线，未自动合并、push或发布。分支只隔离版本历史，不隔离同一检出的data/outputs、已安装Python环境或GPU；并行开发可使用worktree，但资源仍须独立检查。
+
+Push-T新增独立RoboDojo子模块、设备兼容补丁、场景/通信检查、固定示范划分与CPU ACT数据组件；未修改Lift实现、配置、数据、权重或基线指标，也没有迁移Lift模型或重跑Lift实验。两个任务不相互导入仿真/模型实现，Lift保持MuJoCo/robosuite、9维PH状态/7维动作/20Hz；Push-T为独立Isaac环境、14维joint/三路RGB/25Hz。共享面为mlpj包壳、common、README/AGENTS/结构与环境索引，公共规则更改仍须同时维护两份交接。
+
+本次共享文档清理了“Push-T只有预留目录”的过时说明，明确分支和依赖隔离；Lift运行命令与历史来源提交保持原记录。验证采用补丁、文档路径/语法、无GPU测试与Push-T CPU样本核对，不以此声明Lift物理或模型重新验收。Push-T已验收数据读取不等于ACT计算通过，其待执行单批次检查不会由这次文档提交自动触发。
+
 ## 代码结构调整（2026-11-04，历史记录）
 
 按用户要求采用 `src/mlpj/` 包，scripts、configs、data、outputs、experiments、third_party、docs、env、archive按lift/pusht分开。Lift配置入口为 `configs/lift/default.yaml`，运行入口归 `scripts/lift/`；共享性能实现归 `src/mlpj/common/`。先按README注册源码包。历史说明和JSON路径直接更新，来源提交、指标、校验值与原始源码快照保留。下文的旧提交及实验结果仍为历史来源，不代表由本次代码重跑。

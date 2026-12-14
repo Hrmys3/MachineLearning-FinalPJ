@@ -1,0 +1,16 @@
+{
+  "scope": "CPU data and formal training entry preparation; no GPU training",
+  "revision": "1127bda94f172d757386945af3eb3a6754d1a4e6",
+  "required_episodes": 90,
+  "present_episodes": 90,
+  "total_bytes": 25093548020,
+  "numeric_audit": {"passed_episodes": 90, "shortest_frames": 155, "longest_frames": 772, "errors": 0},
+  "image_audit": {"sampled_frames": 810, "decoded_frames": 810, "nonflat_frames": 810, "unique_frame_hashes": 810, "pixel_range": [0, 255], "errors": 0},
+  "train20_prepare": "outputs/pusht/checks/train20_prepare_20261129_v1",
+  "train20_frames": 7123,
+  "train50_prepare": "outputs/pusht/checks/train50_prepare_20261129_v1",
+  "train50_frames": 16696,
+  "valid20_episodes": 20,
+  "fixed_validation_positions": 60,
+  "gpu_training_run": "not run: no GPU was idle at the checks"
+}

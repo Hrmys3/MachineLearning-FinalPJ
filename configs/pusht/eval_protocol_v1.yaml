@@ -1,0 +1,43 @@
+# Push-T 闭环评测协议 v1；正式模型路径和SHA256在每次运行清单中绑定。
+task: push_T
+robot: arx_x5
+layout_seed: 0
+layout_sets:
+  development: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  final_test: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]
+  reserve: [30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54]
+reset_once_per_layout: true
+max_policy_actions: 600
+observation_hz: 25
+physics_dt_seconds: 0.004
+prediction_chunk: 50
+execute_per_request: 1
+temporal_aggregation: false
+model_seed: 0
+model_binding: required_per_run_manifest
+coverage:
+  definition: xy_projected_intersection_area_over_target_pad_area
+  contour: fixed_asset_visual_top_mesh
+  pose_format: xyz_wxyz
+  threshold: 0.80
+  consecutive_actions: 10
+  sample: after_each_action
+  require_no_lift_above_initial_m: 0.01
+assets_sha256:
+  t_usdz: 98bae9ae3dddf67e58004695930c09f3d36f715dfa2bf5d65d1ed2b7179fa493
+  pad_usdz: 4823fa3cfaf1a41cd26dd29deca0f5549da20f1211284d5d944618701a2115bf
+metrics:
+  - native_task_success
+  - native_first_success_action
+  - coverage_initial
+  - coverage_max
+  - coverage_final
+  - coverage_first_threshold_action
+  - coverage_first_sustained_action
+  - coverage_sustained_success
+  - terminated_early
+  - failure_reason
+  - exception
+denominator: all_planned_layouts_in_selected_set
+early_native_end: stop_and_keep_result
+insufficient_hold_window: not_certified

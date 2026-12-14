@@ -1,0 +1,22 @@
+{
+  "scope": "single development layout full-budget diagnostic, not formal model performance",
+  "output": "outputs/pusht/eval/layout0_diagnostic_20261125_v1",
+  "layout_id": 0,
+  "checkpoint_sha256": "a00e0b85b1c054f5ac7bdc254263e754503d0a04bfea84cfde32eddb1b0cb726",
+  "planned_actions": 600,
+  "completed_actions": 600,
+  "physical_steps": 6000,
+  "model_forwards": 12,
+  "video_frames": 601,
+  "coverage_initial": 0.0,
+  "coverage_max": 0.0,
+  "coverage_final": 0.0,
+  "coverage_sustained_success": false,
+  "native_task_success": false,
+  "recorded_failure_reason": "native_failure_or_timeout",
+  "audited_failure_reason": "native_timeout",
+  "planned_denominator": 1,
+  "client_ok": true,
+  "server_ok": true,
+  "independent_coverage_recalculation": "600/600 matched"
+}

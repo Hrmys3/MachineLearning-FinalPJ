@@ -1,0 +1,18 @@
+{
+  "scope": "layout 0, 12-action metric integration diagnostic",
+  "output": "outputs/pusht/checks/coverage_link_20261125_v2",
+  "checkpoint_sha256": "a00e0b85b1c054f5ac7bdc254263e754503d0a04bfea84cfde32eddb1b0cb726",
+  "layout_id": 0,
+  "planned_actions": 12,
+  "completed_actions": 12,
+  "physical_steps": 120,
+  "coverage_initial": 0.0,
+  "coverage_max": 0.0,
+  "coverage_final": 0.0,
+  "coverage_sustained_success": false,
+  "native_task_success": false,
+  "termination_reason": "action_budget",
+  "client_ok": true,
+  "server_ok": true,
+  "independent_coverage_recalculation": "12/12 matched"
+}
