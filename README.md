@@ -29,7 +29,7 @@ ACT 根据当前图像和机器人状态生成一段连续动作。执行长度 
 
 ## 公共准备
 
-请从包含课程版本的 Git 仓库检出 `submission` 分支或对应提交。训练会记录当前提交，Push-T 还会核对子模块版本。普通源码 ZIP 缺少这些 Git 元数据。从仓库根目录执行以下命令，在每个运行环境中分别注册源码。需要 setuptools 64 或以上版本，命令只注册本项目。
+小组提交使用 `submission-team` 分支，基于 `submission` 的 `d35aced` 整合。训练会记录当前提交，Push-T 还会核对子模块版本。复制 `01_代码` 时保留隐藏的 `.git` 目录和 `.gitmodules`，按 [Push-T 运行指南](docs/pusht/RUN.md#第三方源码与设备)初始化子模块。从仓库根目录执行以下命令，在每个运行环境中分别注册源码。需要 setuptools 64 或以上版本，命令只注册本项目。
 
 ```bash
 git rev-parse HEAD
@@ -39,6 +39,23 @@ python -m pip install --no-deps --no-build-isolation -e .
 仓库提供划分、配置和 Lift 训练统计量。原始示范、场景资产、权重与历史日志需要另备。安装好对应环境的依赖后，可用 `python 脚本路径 --help` 查看 `scripts/` 下各 Python 入口的参数。
 
 两个 `run_experiment.py` 均可追加 `--dry-run` 预览命令。Push-T 预览也要按下文设置解释器与设备变量。预览不会读取训练数据或验证 GPU。实际运行请选择新的输出目录，检查 `run.json` 中的阶段、退出码和对应指标。
+
+### 使用随附的模型与实验记录
+
+将 `01_代码`、`02_模型权重` 和 `04_实验结果与可视化` 放在同一层。以下命令在全新代码目录下运行，复核时保留原始模型目录结构。已存在的文件不会被覆盖，最后一步会检查同名文件是否匹配。早期对照 E1–E4 的安装方式见权重包内说明。
+
+```bash
+cp -Rn ../02_模型权重/outputs ../02_模型权重/data . &&
+  grep -E '  (data|outputs)/' ../02_模型权重/SHA256SUMS | sha256sum --check --quiet -
+```
+
+离线分析可先用随附记录，不需要启动仿真。对应的视觉训练还需要各自的图像数据。
+
+```bash
+python experiments/lift/success_criteria/analyze.py ../04_实验结果与可视化/04_实验指标与配置/Lift/17_逐步达标标志.csv
+python experiments/lift/height_sensitivity/analyze.py data/lift/height_sensitivity/height.npz
+python -m experiments.pusht.teacher_replay check
+```
 
 ## Lift
 
@@ -104,7 +121,16 @@ python -m pytest -q -rs tests/pusht
 
 ## 成员与分工
 
-成员名单与分工待项目组确认。
+| 成员 | 分工与复核入口 | 模型或数据 |
+|---|---|---|
+| Lin Yehan（Hrmys3） | Lift 与三维 Push-T 基线、固定布局 92、混合控制、实验汇总与整合 | L1–L2、P1–P5、A1–A5、E1–E4 |
+| 黄格 | 仿真与相机检查、[抬升判据](experiments/lift/success_criteria/README.md) | L1 验证记录 |
+| 杨娇 | [跨物体高度阈值与保持时长](experiments/lift/height_sensitivity/README.md) | L2 的 300 轮轨迹 |
+| 朱雨桐 | 保持规则、[训练种子](experiments/lift/seed_comparison/README.md)与[执行长度](experiments/lift/execution_horizon/README.md) | L2 与异机逐轮记录 |
+| 张庭润 | [时间集成及保留集评测](experiments/lift/temporal_ensemble/README.md)、[接触诊断](experiments/lift/contact_diagnostics/README.md) | 独立训练的 G2–G4 |
+| 赵炜霖 | [教师命令重放、三示范训练与自主推动](experiments/pusht/teacher_replay/README.md)、采样与代理标签对照 | G5–G10，指令重放无需模型 |
+
+时间集成默认关闭。异机记录、独立训练与主线评测分别统计。重放教师指令和模型自主推动使用不同控制源。模型路径与校验值见权重包的 `模型与实验对应表.csv`。分析脚本包含依据论文判据和归档记录重新整理的实现。整理时使用 Codex 辅助适配代码、编写说明与测试。
 
 ## 来源与引用
 

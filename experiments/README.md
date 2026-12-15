@@ -6,6 +6,9 @@
 
 | 研究问题 | 入口与输入 |
 |---|---|
+| 怎样复核抬升与保持 | [20 个验证初态](lift/success_criteria/README.md) · [300 轮高度重评分](lift/height_sensitivity/README.md) |
+| 训练与执行策略带来哪些变化 | [训练种子与保持开关](lift/seed_comparison/README.md) · [六档执行长度](lift/execution_horizon/README.md) |
+| 预测块怎样重叠使用 | [时间集成](lift/temporal_ensemble/README.md) · [接触时序](lift/contact_diagnostics/README.md) |
 | 改变每次执行长度 H 有何影响 | [配对分析](lift/h_compare_v1/analyze.py)读取同一组初态上 H=1、2、5 的逐步记录、配置和汇总。检查点、初态和其他参数应一致。 |
 | 哪些物体和初态没有达到抬升条件 | [跨物体失败分析](lift/object_types_failure_analysis_v1/analyze.py)用 `--input` 指定方块、圆柱、球的配对记录目录，默认读取历史路径 `outputs/lift/object_types_dev100_v1/`。需要逐步状态、预测块与失败轮次的 GIF。详见[生成条件和运行示例](../docs/lift/OBJECT_GENERALIZATION.md#运行入口)。 |
 
@@ -15,6 +18,7 @@
 
 | 研究问题 | 入口与输入 |
 |---|---|
+| 教师指令能否重放，三示范 ACT 能否自主推动 | [教师重放与自主执行](pusht/teacher_replay/README.md)含采样对照、训练与 1,000 步诊断 |
 | 如何从固定初态制作专家示范 | [初态重建](pusht/fixed_layout92_expert_v1/reconstruct.py) · [专家策略](pusht/fixed_layout92_expert_v1/driver.py) · [示范封装](pusht/fixed_layout92_expert_v1/package_demo.py) |
 | 单示范模型如何与模板及反馈结合 | [fixed92 训练、推理和闭环](pusht/fixed_layout92_act_v1/README.md) · [混合控制方法](../docs/pusht/DIVERSE_TRAINING_AND_INFERENCE.md) |
 | ACT 姿态先验如何影响推动 | [配对冻结计划](pusht/act_prior_ablation_v1/FROZEN_PLAN.md) · [配对入口](pusht/act_prior_ablation_v1/run_pairs.py) · [并行排期](pusht/act_prior_ablation_v1/PARALLEL_SCHEDULE.md) |
