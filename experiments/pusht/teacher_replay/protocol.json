@@ -1,0 +1,188 @@
+{
+  "models": {
+    "G5": {
+      "directory": "stage03i/Standard_ACT/6710",
+      "update": 6710,
+      "checkpoint_sha256": "6f7a7bcacf3c4ce9ba4c63b1140f4c9580ad292a30f4ee8fc190f71ac0066332",
+      "stats_sha256": "1439d3615f9895eaf549a34a7967dcfe00f2cf9736651f80a47be95835194445",
+      "parameters_sha256": "9001ce244e2e9c796f9e7027754165036447ac1383c047bfcb2692a8bd2472e0"
+    },
+    "G6": {
+      "directory": "stage03i/Standard_ACT/13421",
+      "update": 13421,
+      "checkpoint_sha256": "e51f90027e285bb644e64ec3fb039ec2f600cc524da2a3d782c671f026c29855",
+      "stats_sha256": "1439d3615f9895eaf549a34a7967dcfe00f2cf9736651f80a47be95835194445",
+      "parameters_sha256": "9001ce244e2e9c796f9e7027754165036447ac1383c047bfcb2692a8bd2472e0"
+    },
+    "G7": {
+      "directory": "stage03f/S0-Uniform/20000",
+      "update": 20000,
+      "checkpoint_sha256": "2fdcd69af79aeffafeabd181d3e804b4e6978c7b29d57f0255f20eb1ea0ee5eb",
+      "stats_sha256": "dfe9caf071114c9528d73881b85d0c2160f8decf353557bdb478826c0d2d0591",
+      "parameters_sha256": "45760e5e2793dc5f782795c566ba8e0d7fc077e63249097209da50965558c12d"
+    },
+    "G8": {
+      "directory": "stage03f/S1-Early25/20000",
+      "update": 20000,
+      "checkpoint_sha256": "a2f8b3b59d9b1e8fd735b659664dd142fcda5dde930879819cc5fbebbb3297c7",
+      "stats_sha256": "dfe9caf071114c9528d73881b85d0c2160f8decf353557bdb478826c0d2d0591",
+      "parameters_sha256": "45760e5e2793dc5f782795c566ba8e0d7fc077e63249097209da50965558c12d"
+    },
+    "G9": {
+      "directory": "stage03g/M-Standard/20000",
+      "update": 20000,
+      "checkpoint_sha256": "ebfa352de54092eb4a64dba8e9682caf9dad13f628e7031406fd3a89f2f5e112",
+      "stats_sha256": "a1b59eccdc235eb73770d72963204574c411efb53106ae07a329e3d2400a16a1",
+      "parameters_sha256": "d8ad852e3b36d449595325ab283180de9634830f85ff6f0ac40a6bd37563b07f"
+    },
+    "G10": {
+      "directory": "stage03g/M-Z0/20000",
+      "update": 20000,
+      "checkpoint_sha256": "104fb0ba3ad7b0d59943401e9dd475556fe6fecc490df51588ade05c0f04fd01",
+      "stats_sha256": "a1b59eccdc235eb73770d72963204574c411efb53106ae07a329e3d2400a16a1",
+      "parameters_sha256": "3f09a2bc43153939c965e95b9ab80dfa56192c72ad286d08298713ca72b5e7dc"
+    }
+  },
+  "architecture": {
+    "backbone": "resnet18",
+    "batch_size": 8,
+    "bench_name": "RoboDojo",
+    "camera_names": [
+      "cam_head",
+      "cam_right_wrist",
+      "cam_left_wrist"
+    ],
+    "chunk_size": 50,
+    "ckpt_setting": null,
+    "clip_max_norm": 1.0,
+    "dec_layers": 7,
+    "dilation": false,
+    "dim_feedforward": 3200,
+    "dropout": 0.1,
+    "enc_layers": 4,
+    "epochs": 300,
+    "eval": false,
+    "hidden_dim": 512,
+    "kl_weight": 10.0,
+    "lr": 1e-05,
+    "lr_backbone": 1e-05,
+    "lr_drop": 200,
+    "masks": false,
+    "nheads": 8,
+    "num_epochs": 1,
+    "onscreen_render": false,
+    "policy_class": "ACT",
+    "position_embedding": "sine",
+    "pre_norm": false,
+    "save_freq": 6000,
+    "seed": 0,
+    "task_name": "push_T",
+    "temporal_agg": false,
+    "weight_decay": 0.0001,
+    "device": "cuda:0",
+    "action_dim": 14,
+    "env_cfg_type": "arx_x5",
+    "action_type": "joint"
+  },
+  "sampling_sha256": "cb759546d914c23d8c7a0115a6d914e125a132498d233c47e54bb15bf17d7740",
+  "teacher": [
+    {
+      "npz": "layout_04__episode_0000000.npz",
+      "npz_sha256": "fadf8780f7d2df6fef602f332cf9de9b08729864c2187601e4dc593111ad38d2",
+      "source_sha256": "4b958d590fa666ba38ebdec297b6b711d8562502e03818b7669383e279945868",
+      "layout": 4,
+      "frames": 843,
+      "layout_sha256": "22b19d652d1d4e834cbd8ac68070dcc0f14ea827c045ab0bd0921abc5b0c67e7"
+    },
+    {
+      "npz": "layout_05__episode_0000000.npz",
+      "npz_sha256": "ef754fe671cb88db701c1d61ca377aae28bc024f64559a2df6d48c6c6aa1ad74",
+      "source_sha256": "788d5654a190cd9a1c060fd5f58139f86b8d0547269763e4e49a421d2f35d014",
+      "layout": 5,
+      "frames": 460,
+      "layout_sha256": "5d0587a9c8ad08295c2272fb51be604e589e25aaea77d541d5651eeee40f410b"
+    },
+    {
+      "npz": "layout_09__episode_0000000.npz",
+      "npz_sha256": "1917f8a21afa1716f57baa79cc60c22f34542c73cfd1f9d631fa01a15171ddae",
+      "source_sha256": "2868e09ebf9f984909ef100aa92c3fec1d85f00677649d8fbd95afc2c5c7cd88",
+      "layout": 9,
+      "frames": 667,
+      "layout_sha256": "617d6cda7408ee24947e5ad86c7df819c1f73124a59f3b7a9079e8999a415361"
+    }
+  ],
+  "official": {
+    "train": [
+      3,
+      4,
+      71,
+      44,
+      20,
+      82,
+      8,
+      89
+    ],
+    "valid": [
+      56,
+      66,
+      80
+    ],
+    "episodes": [
+      {
+        "episode_id": 3,
+        "frames": 233,
+        "sha256": "ed724ba3aab9b4ffbed858382002cca6026de41da66a668e9fd9e1db5ae383f9"
+      },
+      {
+        "episode_id": 4,
+        "frames": 360,
+        "sha256": "53b2a9907e1825903f76c2fac16f5a02aa8629b8229813eeb8a2f0e7a284b5b2"
+      },
+      {
+        "episode_id": 71,
+        "frames": 302,
+        "sha256": "8c964fcc1d02803123e5b7d000badddd00ff4ac44d48d412c82406f13036b96f"
+      },
+      {
+        "episode_id": 44,
+        "frames": 506,
+        "sha256": "d1a91efb01cddeb2ca9098c1bc3984a5a79f94e6897ac704804a99447bc84b98"
+      },
+      {
+        "episode_id": 20,
+        "frames": 294,
+        "sha256": "b54ff8dd086f7e98013dd221aadf3cceed01f43fd1d09ff6781b40b1c540f483"
+      },
+      {
+        "episode_id": 82,
+        "frames": 465,
+        "sha256": "289bfc72fd1f170ff2420b007b4523443ebc1e72eae6e530d0da8c118c034897"
+      },
+      {
+        "episode_id": 8,
+        "frames": 383,
+        "sha256": "9f5a64e36da90c9c12b2bd2790ccf55619d672b6a87c3b9ded0faa41c8ebf61f"
+      },
+      {
+        "episode_id": 89,
+        "frames": 391,
+        "sha256": "62d0d15568e2d140abfa55d597b092638c65b52229e38e5fce45d1f853ad82aa"
+      },
+      {
+        "episode_id": 56,
+        "frames": 169,
+        "sha256": "b3914035c2c4ed98042f1502c6d2af72ea523bc13b3bc9a73f011e74cd7b77b8"
+      },
+      {
+        "episode_id": 66,
+        "frames": 251,
+        "sha256": "b18c79130ff92d11e58b69537ef1dc3fb88b42fc6fe03ac15ed5c16cf5d21222"
+      },
+      {
+        "episode_id": 80,
+        "frames": 182,
+        "sha256": "dc4cd2c1de321b07313a2bea18f2405ab0f3f1eaa5404a20d90d0624bc09e2db"
+      }
+    ]
+  }
+}
