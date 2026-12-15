@@ -123,7 +123,7 @@ python -m pytest -q -rs tests/pusht
 
 | 成员 | 分工与复核入口 | 模型或数据 |
 |---|---|---|
-| Lin Yehan（Hrmys3） | Lift 与三维 Push-T 基线、固定布局 92、混合控制、实验汇总与整合 | L1–L2、P1–P5、A1–A5、E1–E4 |
+| 林烨涵 | Lift 与三维 Push-T 基线、固定布局 92、混合控制、实验汇总与整合 | L1–L2、P1–P5、A1–A5、E1–E4 |
 | 黄格 | 仿真与相机检查、[抬升判据](experiments/lift/success_criteria/README.md) | L1 验证记录 |
 | 杨娇 | [跨物体高度阈值与保持时长](experiments/lift/height_sensitivity/README.md) | L2 的 300 轮轨迹 |
 | 朱雨桐 | 保持规则、[训练种子](experiments/lift/seed_comparison/README.md)与[执行长度](experiments/lift/execution_horizon/README.md) | L2 与异机逐轮记录 |
