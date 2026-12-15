@@ -2,7 +2,6 @@
 import importlib.util
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 
@@ -63,6 +62,10 @@ class SpeedTests(unittest.TestCase):
                           'success_final','first_lift_hold_success','first_lift_hold_2s_success']}
                 result.update(episode_id=ep, steps=100, first_lift_hold_status='success')
                 (target/'result.json').write_text(json.dumps(result))
+                if len(indices) == 2:
+                    interrupted = output / f'episode_{ep+1:04d}'
+                    interrupted.mkdir()
+                    (interrupted / 'result.json').write_text('{"episode_id":')
                 return SimpleNamespace(returncode=-6 if len(indices)==2 else 0)
             checkpoint = {'model_args': {'num_queries':20}, 'camera_names':['agentview','robot0_eye_in_hand'], 'image_size':[128,128]}
             with patch.object(runner, 'parse_args', return_value=args), \
@@ -77,6 +80,9 @@ class SpeedTests(unittest.TestCase):
             self.assertEqual(result['process_failures'], 1)
             self.assertEqual(result['worker_failures'], 1)
             self.assertAlmostEqual(result['rates']['success_any'], 2/3)
+            statuses = json.loads((output / 'process_status.json').read_text())
+            self.assertIn("result_error", statuses[1])
+            self.assertEqual([s['completed'] for s in statuses], [True, False, True])
 
     @unittest.skipUnless((ROOT/'data/lift/lift_act/episodes').exists(), 'requires local cache')
     def test_cached_samples_equal_original(self):

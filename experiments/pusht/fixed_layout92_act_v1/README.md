@@ -4,6 +4,18 @@
 
 首次克隆后要从官方示范完成训练与评测，请先走[固定划分主流程](../../../README.md#push-t)。本页记录独立的历史实验。普通 Git 检出不含原始专家示范、训练产物和离线预测等资源，不能仅凭本页的脚本复原历史结果。
 
+## 混合控制代码阅读顺序
+
+| 关注的问题 | 代码与运行条件 |
+|---|---|
+| 模型从何处加载 | [路径约定](fixed92_paths.py)、[训练](train.py)和[离线分析](analyze.py)确定资源和模型来源。每套权重都要匹配统计量、训练配置和取层记录。 |
+| 观测如何进入控制器 | 从[策略服务](server.py)查看所选模式，再读[桌面位姿](table_pose.py)、[视觉重定向](visual_retarget.py)和[工具坐标](tip_xy.py)。[客户端](client.py)负责仿真与评分。 |
+| 如何选择推动动作 | [模板训练](train_push_skills.py)准备接触数据。[推动策略](push_skill_policy.py)和[接触反馈](contact_feedback.py)使用所选模板与反馈模型。按模式核对训练集、模板报告与模型来源。 |
+| 如何修正和回位 | [局部动作头](local_head.py)与[回位控制](home_recovery.py)由对应方案启用。记录具体启用项，分别报告纯 ACT 和混合控制。 |
+| 如何复核开发组 | [启动脚本](run_development.sh)连接两个运行环境，[汇总程序](summarize_development.py)读取已有记录。普通开发组采用 600 步，延时诊断与[配对消融](../act_prior_ablation_v1/FROZEN_PLAN.md)单独统计。 |
+
+[配对运行器](../act_prior_ablation_v1/run_pairs.py)和[并行运行器](../act_prior_ablation_v1/run_parallel.py)依赖冻结计划、源码、布局及原始输入的校验值。缺少原始记录时可阅读实现，不能据此重建历史绑定。
+
 ## 模型和示范从哪里来
 
 - 网络来自 RoboDojo 配套 XPolicyLab 的 `policy/ACT`。输入为头部、右腕、左腕三路 RGB 和 14 维机器人状态，动作块含 50 个双臂关节与夹爪目标。项目内独立训练权重，部署须搭配同轮的 `dataset_stats.pkl`。

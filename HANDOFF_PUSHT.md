@@ -1,5 +1,25 @@
 # Push-T 项目交接
 
+## 课程代码整理与验收（2026-12-15）
+
+- `scripts/pusht/train/train_act.py` 保留命令及校验，训练主体移至 `src/mlpj/pusht/trainer.py`。快照同时收录入口和实现，原有续训约束保留。任一文件缺失、哈希改变均拒绝续训，旧任务需回原检出。策略服务的实现移至 `src/mlpj/pusht/policy_server.py`，原命令保留。服务快照新增 `policy_server.py`，保留 `server_source.py` 与 `decoder.py`。两条命令的帮助文本与原版一致。
+- 客户端 `check_act_eval_link.py`、Decoder 绑定源码、控制器及配对消融的执行路径保持原样。补充 fixed92 代码阅读顺序和运行资源要求。两份实验 Shell 脚本语法通过，WebRTC 包装脚本检查了环境变量转交。冻结计划 SHA256 仍为 `c1e007b295052a147deb02aa7a3e0c13f3540d5f947b20ab8a695ef53477b920`，原机绑定清单为外部输入。
+- 根 README 与[仓库结构](docs/REPOSITORY_LAYOUT.md)说明两个任务的源码和独立测试入口。[导出流程](docs/course/COURSE_SUBMISSION.md)生成 `outputs/course/pj-arm-code.zip`，保留子模块引用说明、兼容补丁和六组实验实现，排除组员目录、仿真资产、权重和结果附件。按真实 Git 基线在独立目录核对了包内文件哈希，公共测试 3 项通过。完整命令预览 5 阶段，仅到布局 0–9 的开发组。
+- 在 WSL Python 3.11 独立进程运行测试，测试依赖仅在临时目录补齐。RoboDojo `f57e163` 和 XPolicyLab `5d0be14` 从本机已初始化检出获取，仅在解压副本应用规划器设备补丁。共 68 项与 23 个子测试通过，含 4 项设备路由检查。原仓库子模块未修改。只验证了本地版本恢复，未从公网安装完整环境。
+- 本机只有 5 条官方示范，Isaac Lab 与 CuRobo 子模块未初始化。未执行完整划分预检、正式训练、真实服务与仿真闭环或最终组评测。后续按 README 准备相应预算的示范和双端环境，定稿时另核对成员分工、权重与结果资源。
+
+## 目录调整规划（2026-12-15）
+
+[2.3 迁移方案](docs/course/CODE_LAYOUT_PLAN.md)拟从正式训练和策略服务脚本中分别提取实现，保留用户命令。已核对续训的源码哈希比较和 fixed92 客户端按路径加载的依赖，客户端与混合控制器暂留原位。实施时先核对训练源码快照和续训拒绝条件。本次未改源码，未运行双端评测。
+
+## 课程与历史文档归类（2026-12-15）
+
+[课程要求](docs/course/Final_PJ.pdf)和[提交清单](docs/course/COURSE_SUBMISSION.md)归入 `docs/course/`，[历史结构审查](archive/docs/STRUCTURE_AUDIT.md)归入 `archive/docs/`。已核对迁移时的文件校验值和相对链接，未运行训练或仿真。Push-T 的子模块、fixed92 入口和冻结计划均未变化。后续核对目录职责时需保留跨目录依赖与源码校验。
+
+## 课程代码包范围（2026-12-15）
+
+按 [提交范围清单](docs/course/COURSE_SUBMISSION.md) 核对了 `e5eee6b` 的跟踪路径。正式评测所用的服务端与客户端、fixed92 专家及混合策略、配对消融和相关诊断均列为候选。已核对跨目录引用和程序读取的计划文件，保留冻结记录。未移动代码、准备权重或运行仿真。后续需验证独立副本的 Git 和子模块检查，RoboDojo 引用本身不包含上游源码或资产。
+
 ## 权重与 ACT Decoder 输出层核对（2026-12-14）
 
 [Push-T 独立配置](configs/pusht/default.yaml)的 `model.decoder_output_layer` 默认为 `-1`，即 7 层中的末层。Lift 在自己的 YAML 中默认 `0`。训练和完整流程可用 `--decoder-output-layer 0` 另训首层模型。评测和服务默认读取训练记录，显式层号用于核对。操作与证据优先级见[取层说明](docs/pusht/DATA_AND_ACT.md#decoder末层输出修复)。
@@ -357,7 +377,7 @@ d4a4bc3后当前检出核查：common/lift/pusht包、薄入口和任务预留�
 
 当前机器确有约3.028 GiB的Lift数据和输出，仍位于旧目录，新task资源位置基本为空；此前“当前仓库没有完整资源”的描述属于迁移当时的环境记录。旧third_party/act也仍在新任务边界之外且未被忽略。处理时只能归入lift对应位置，不得混入pusht，更不能覆盖未来RoboDojo/XPolicyLab。Push-T仍没有可运行实现或新实验结果。
 
-本次只读取和记录，没有移动资源、注册环境、安装Isaac/RoboDojo或运行Push-T。详细核查见docs/STRUCTURE_AUDIT.md；后续共享结构或资源调整仍须同步两份任务交接。未commit、push或发布。
+本次只读取和记录，没有移动资源、注册环境、安装Isaac/RoboDojo或运行Push-T。详细核查见[历史结构审查](archive/docs/STRUCTURE_AUDIT.md)；后续共享结构或资源调整仍须同步两份任务交接。未commit、push或发布。
 
 ## 任务和选择
 

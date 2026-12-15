@@ -18,6 +18,7 @@
 | `third_party/lift/act_lift/` | 已跟踪的ACT适配副本，包含原许可证 |
 | `third_party/lift/act/` | 可选上游副本，默认忽略 |
 | `third_party/pusht/` | 固定RoboDojo子模块及其XPolicyLab、IsaacLab、CuRobo依赖 |
+| `docs/course/` | [课程要求](course/Final_PJ.pdf)和[代码包范围清单](course/COURSE_SUBMISSION.md)，供开发与提交核对 |
 | `docs/{lift,pusht}/` | 各任务说明；当前性能说明在docs/lift/PERFORMANCE.md |
 | `env/{lift,pusht}/` | 各任务环境要求及依赖记录 |
 | `archive/{lift,pusht}/` | 历史辅助材料，不是运行必经入口 |
@@ -28,13 +29,19 @@
 
 Lift 批量评测调用 `scripts/lift/eval/eval_act_one.py`，每批冻结 `parameters.yaml` 并记录源码。Push-T 的 `scripts/pusht/eval/eval_act_one.py` 使用独立的策略服务和 Isaac 客户端，由 `eval_act_development.py` 编排开发组。`eval_act_final.py` 单独编排全部最终测试布局，冻结方案后再运行。相同文件名对应不同协议，脚本路径应带上任务目录。
 
+### Push-T 入口与实现
+
+- [训练命令](../scripts/pusht/train/train_act.py)负责参数解析，[trainer.py](../src/mlpj/pusht/trainer.py)负责数据准备、训练和续训。新任务保存这两个文件及其依赖的源码快照。
+- [服务命令](../scripts/pusht/checks/serve_act_policy.py)调用 [policy_server.py](../src/mlpj/pusht/policy_server.py)。[仿真客户端](../scripts/pusht/checks/check_act_eval_link.py)同时服务短回合诊断与正式单布局评测。fixed92 依赖该客户端的路径，另有独立策略服务。
+- [单示范与混合控制](../experiments/pusht/fixed_layout92_act_v1/README.md)和配对消融保留原目录与冻结计划。评测时核对训练记录、权重及模板来源。
+
 ## 分任务测试
 
 在各自准备好的 Python 环境中，从仓库根目录分别启动测试。两套 ACT 都通过 `detr` 导入上游实现，同进程收集所有测试可能复用另一套模型模块。
 
 ```bash
 # Lift
-python -m unittest discover -s tests/lift -v
+python -m pytest -q tests/lift
 
 # Push-T，先按下文核对依赖及补丁
 python -m pytest -q -rs tests/pusht
@@ -42,7 +49,7 @@ python -m pytest -q -rs tests/pusht
 
 Push-T 同时包含函数式测试和 unittest 用例，使用 pytest 收集两类测试。覆盖率计算依赖 Shapely，序列化测试需要 OmegaConf。共享工具有测试时另运行 `python -m unittest discover -s tests/common -v`。真实相机、训练和闭环检查仍从各任务的 `scripts/` 入口执行。
 
-早期目录迁移保留了实验来源提交、校验值和源码快照。历史快照中的路径表示当时的实现，迁移后的本地资源仍须按任务核对，详见[目录与资源核查](STRUCTURE_AUDIT.md)。
+早期目录迁移保留了实验来源提交、校验值和源码快照。历史快照中的路径表示当时的实现，迁移后的本地资源仍须按任务核对，详见[目录与资源核查](../archive/docs/STRUCTURE_AUDIT.md)。
 
 普通克隆包含代码、适配ACT、Lift划分/统计量和小型实验记录，不包含示范、缓存、权重、完整日志和视频。`.gitkeep`只保留未实现任务或运行资源的目录边界。第三方README保留上游内容，项目运行以根README为准。
 

@@ -1,15 +1,21 @@
 """Lift 保持协议；指标仅使用原生高度条件，不等同于接触稳定性。"""
-import sys
+
 import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
-from mlpj.lift.config import add_decoder_argument, checkpoint_decoder_layer, load_config, validate_diagnostics
 import subprocess
+from pathlib import Path
 
 import numpy as np
 from scipy.spatial.transform import Rotation
+
+from mlpj.lift.config import (
+    add_decoder_argument,
+    checkpoint_decoder_layer,
+    load_config,
+    validate_diagnostics,
+)
 
 
 class FirstLiftMetric:
@@ -40,14 +46,19 @@ class FirstLiftMetric:
     def result(self):
         passed = self.duration >= self.hold_steps
         status = (
-            "success" if passed else
-            "height_condition_lost" if self.failure is not None else
-            "insufficient_window" if self.start is not None else
-            "no_confirmed_lift"
+            "success"
+            if passed
+            else "height_condition_lost"
+            if self.failure is not None
+            else "insufficient_window"
+            if self.start is not None
+            else "no_confirmed_lift"
         )
         return {
             "first_lift_step": self.start,
-            "first_lift_confirmation_step": self.start + self.confirmation_steps - 1 if self.start is not None else None,
+            "first_lift_confirmation_step": self.start + self.confirmation_steps - 1
+            if self.start is not None
+            else None,
             "first_lift_hold_success": passed,
             **({"first_lift_hold_2s_success": passed} if self.hold_seconds == 2.0 else {}),
             "hold_required_seconds": self.hold_seconds,
@@ -67,9 +78,12 @@ class HoldController:
         self.position = None
 
     def activate(self, obs, controller):
-        if (controller.name != "OSC_POSE" or controller.input_type != "delta"
-                or controller.input_ref_frame != "world"
-                or controller.impedance_mode != "fixed"):
+        if (
+            controller.name != "OSC_POSE"
+            or controller.input_type != "delta"
+            or controller.input_ref_frame != "world"
+            or controller.impedance_mode != "fixed"
+        ):
             raise ValueError("保持规则只支持 fixed/world/delta OSC_POSE")
         self.position = obs["robot0_eef_pos"].copy()
         self.quaternion = obs["robot0_eef_quat"].copy()
@@ -79,10 +93,13 @@ class HoldController:
         controller.set_goal_update_mode("achieved")
 
     def action(self, obs):
-        delta = np.concatenate([
-            self.position_gain * (self.position - obs["robot0_eef_pos"]),
-            self.rotation_gain * (self.rotation * Rotation.from_quat(obs["robot0_eef_quat"]).inv()).as_rotvec(),
-        ])
+        delta = np.concatenate(
+            [
+                self.position_gain * (self.position - obs["robot0_eef_pos"]),
+                self.rotation_gain
+                * (self.rotation * Rotation.from_quat(obs["robot0_eef_quat"]).inv()).as_rotvec(),
+            ]
+        )
         c = self.controller
         lower, upper = np.asarray(c.output_min), np.asarray(c.output_max)
         if np.any(upper <= lower):
@@ -100,18 +117,32 @@ def parse_args(batch=False):
     parser.add_argument("--checkpoint", type=Path, default=None)
     add_decoder_argument(parser, evaluating=True)
     parser.add_argument("--steps", type=int)
-    parser.add_argument("--execution-horizon", type=int,
-                        help="每次预测后执行的动作步数H；覆盖YAML，须为正整数且不超过checkpoint预测长度K")
+    parser.add_argument(
+        "--execution-horizon",
+        type=int,
+        help="每次预测后执行的动作步数H；覆盖YAML，须为正整数且不超过checkpoint预测长度K",
+    )
     parser.add_argument("--episode-ids", help="初态编号列表，如11,56；不能与episode_limit同时使用")
-    parser.add_argument("--phase-diagnostics", action="store_true", default=None,
-                        help="记录完整预测块、姿态与步末接触；覆盖eval.phase_diagnostics")
+    parser.add_argument(
+        "--phase-diagnostics",
+        action="store_true",
+        default=None,
+        help="记录完整预测块、姿态与步末接触；覆盖eval.phase_diagnostics",
+    )
     if not batch:
         parser.add_argument("--worker-indices", help="内部：同一worker顺序评测的索引列表")
         parser.add_argument("--index", type=int, default=int(os.environ.get("EVAL_INDEX", "0")))
     args = parser.parse_args()
     args.settings = load_config(args.config)
     e = args.settings["eval"]
-    for name in ["policy", "steps", "checkpoint", "initial_states", "execution_horizon", "decoder_output_layer"]:
+    for name in [
+        "policy",
+        "steps",
+        "checkpoint",
+        "initial_states",
+        "execution_horizon",
+        "decoder_output_layer",
+    ]:
         value = getattr(args, name)
         key = name
         if value is not None:
@@ -120,11 +151,11 @@ def parse_args(batch=False):
             setattr(args, name, Path(e[key]) if name == "checkpoint" else e[key])
     if args.episode_ids is not None:
         try:
-            e['episode_ids'] = [int(i) for i in args.episode_ids.split(',')]
+            e["episode_ids"] = [int(i) for i in args.episode_ids.split(",")]
         except ValueError:
-            parser.error('--episode-ids须为逗号分隔整数')
+            parser.error("--episode-ids须为逗号分隔整数")
     if args.phase_diagnostics is not None:
-        e['phase_diagnostics'] = args.phase_diagnostics
+        e["phase_diagnostics"] = args.phase_diagnostics
     try:
         validate_diagnostics(e)
     except ValueError as exc:
@@ -147,7 +178,9 @@ def record_training_settings(settings, checkpoint):
     train.update({key: recorded[key] for key in train if key in recorded})
     ids = checkpoint.get("train_episode_ids")
     if ids is not None and len(ids) in (20, 50):
-        if len(set(ids)) != len(ids) or list(checkpoint.get("stats", {}).get("episode_ids", ids)) != list(ids):
+        if len(set(ids)) != len(ids) or list(checkpoint.get("stats", {}).get("episode_ids", ids)) != list(
+            ids
+        ):
             raise ValueError("checkpoint 训练示范编号重复或与归一化统计量不匹配")
         train["budget"] = len(ids)
     if "training_seed" in checkpoint:
@@ -171,11 +204,26 @@ def experiment_config(args):
         "git_status": subprocess.check_output(["git", "status", "--porcelain"], text=True),
         "split": "random_development" if args.initial_states == "random" else "valid",
         "parameters": args.settings,
-        "random_set_sha256": hashlib.sha256(Path(args.settings["random_set"]["path"]).read_bytes()).hexdigest() if args.initial_states == "random" else None,
+        "random_set_sha256": hashlib.sha256(
+            Path(args.settings["random_set"]["path"]).read_bytes()
+        ).hexdigest()
+        if args.initial_states == "random"
+        else None,
         "splits_sha256": hashlib.sha256(Path("data/lift/lift_act/splits.json").read_bytes()).hexdigest(),
-        "training_seed": 42 if digest.hexdigest() == "3732458e0391ce32c1d3298f1408d0eeeeefce83ceb51164f40e9c160b2b3241" else None,
+        "training_seed": 42
+        if digest.hexdigest() == "3732458e0391ce32c1d3298f1408d0eeeeefce83ceb51164f40e9c160b2b3241"
+        else None,
         "evaluation_source_snapshot": {
-            str(path): path.read_text() for path in sorted([*Path("scripts/lift/eval").glob("*.py"), *Path("src/mlpj/lift/eval").glob("*.py"), Path("src/mlpj/lift/config.py"), Path("src/mlpj/lift/object_variants.py"), *Path("src/mlpj/common").glob("*.py")])
+            str(path): path.read_text()
+            for path in sorted(
+                [
+                    *Path("scripts/lift/eval").glob("*.py"),
+                    *Path("src/mlpj/lift/eval").glob("*.py"),
+                    Path("src/mlpj/lift/config.py"),
+                    Path("src/mlpj/lift/object_variants.py"),
+                    *Path("src/mlpj/common").glob("*.py"),
+                ]
+            )
         },
         "control_freq": args.settings["eval"]["control_freq"],
         "prediction_horizon": "from checkpoint model_args.num_queries",
@@ -185,14 +233,19 @@ def experiment_config(args):
         "hold_required_steps": round(args.settings["eval"]["metric_hold_seconds"] * 20),
         "hold_metric": "first confirmed lift, backdated start; strict native height; no retry; confirmation included",
         "hold_trigger": "configured object-height ground truth" if args.policy == "act_hold" else None,
-        "hold_rule": "fixed world eef pose feedback, closed gripper, no return to ACT" if args.policy == "act_hold" else None,
+        "hold_rule": "fixed world eef pose feedback, closed gripper, no return to ACT"
+        if args.policy == "act_hold"
+        else None,
     }
 
 
 def evaluation_ids(args):
     if args.initial_states == "valid":
-        return select_episode_ids(json.loads(Path("data/lift/lift_act/splits.json").read_text())["valid"], args.settings["eval"])
+        return select_episode_ids(
+            json.loads(Path("data/lift/lift_act/splits.json").read_text())["valid"], args.settings["eval"]
+        )
     import h5py
+
     path = Path(args.settings["random_set"]["path"])
     if not (path.is_file() and path.with_suffix(".json").is_file()):
         raise FileNotFoundError(f"缺少随机集 {path} 或同名 JSON 清单，请先准备固定初态")
@@ -209,9 +262,9 @@ def evaluation_ids(args):
 
 
 def select_episode_ids(available, settings):
-    selected = settings.get('episode_ids')
+    selected = settings.get("episode_ids")
     if selected is None:
         return available
     if not set(selected) <= set(available):
-        raise ValueError('episode_ids含不属于当前初态集的编号')
+        raise ValueError("episode_ids含不属于当前初态集的编号")
     return list(selected)

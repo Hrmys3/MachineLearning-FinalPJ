@@ -2,6 +2,8 @@
 
 ## 运行入口
 
+[服务入口](../../scripts/pusht/checks/serve_act_policy.py)解析参数，[服务实现](../../src/mlpj/pusht/policy_server.py)核对训练记录、绑定所选权重并处理动作请求。新服务目录的 `server_source.py` 保存入口，另有 `policy_server.py` 和 `decoder.py` 保存实现与输出层约束。诊断和正式评测共用该服务。fixed92 使用[独立服务](../../experiments/pusht/fixed_layout92_act_v1/server.py)。
+
 策略端`scripts/pusht/checks/serve_act_policy.py`使用固定XPolicyLab真实Model和PolicyServer，读取本机诊断checkpoint与统计量；仿真端`scripts/pusht/checks/check_act_eval_link.py`加载官方push_T/arx_x5布局0，默认通过原生EvalEnv发送一次观测并执行一次返回动作；可显式增加到最多51次。保留原假策略入口，互不替代。
 
 客户端从`configs/pusht/eval_protocol_v1.yaml`读取覆盖阈值和连续动作数，启动前核对T与目标垫资产SHA256。每步`step_events.jsonl`和`result.json`保存动作后T/目标位姿、目标垫覆盖率、相对初始高度、连续达标数及原生终止标志；汇总记录首次达标、首次连续达标、最大/最终覆盖率。此检查只用布局0和最多51动作，不形成正式布局成功率。

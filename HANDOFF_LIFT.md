@@ -1,5 +1,49 @@
 # Lift 项目交接
 
+## 课程代码整理与验收（2026-12-15）
+
+### 评测、训练与检查
+
+- 单轮正式入口统一为 `scripts/lift/eval/eval_act_one.py`。移除两处仅转调的 `eval_act_logged.py`，历史文档命令按当时检出解释。调试与正式入口复用环境、图像预处理和推理。单轮实现分别处理动作块、保持接管、逐步记录与指标，批量汇总按计划分母统计。多轮 worker 遇到缺失或损坏的结果保留已完成轮次，记录相应的结果读取错误。跨物体配对配置独立校验。
+- 短训练复用正式训练的 `LiftDataset` 和 `masked_l1`。数据、训练、评测、检查与工具模块在导入时不切换工作目录。部分命令执行期间使用 Python 3.11 的 `contextlib.chdir` 限定路径解析范围。物理、相机、模型检查从入口显式调用主函数，默认 pytest 可直接运行。适配器拒绝覆盖，测速仅预览，未重新生成 ACT。
+- WSL2 Python 3.11.17 上，开发仓库 `python -m pytest -q tests/lift` 通过 56 项与 37 个子测试。真实缓存中 152、26、115 号示范各取首、中、末帧，新旧张量和掩码损失相等。无相机 20 步、GLFW 128×128 相机、CUDA ACT 前向、反向与推理通过。独立副本用 train20、batch 2、关闭预训练初始化完成 1 次更新、验证和临时权重保存，仅核对流程。
+
+### 单初态对照
+
+原版基线 `e5eee6b` 与整理后的批量入口使用同一 ACT50 权重 `b990a45c2b664f6686e70af5e9ac80248f67b792fc05e589ae86f3f24b351fe8`，固定随机开发集 SHA256 为 `9d672389f5308799b490be0d8dfec4d1a7fef964e6786ea6ccfe30302e0248b9`。仅选择编号 0，20 Hz，100 步，预测 20，执行 2，`act_hold` 加阶段诊断。使用独立临时输出，`predictions.jsonl`、`physical_states.jsonl`、`diagnostics_metadata.json`、`steps.csv`、`result.json` 和 `rollout.gif` 分别逐字节相同。未要求计时或包含源码的配置相同。仅验证一次行为兼容性，未重跑完整训练或 100 个初态，不能据此更新成功率。
+
+### 交付边界
+
+根 README 增加源码导航与测试顺序。[导出流程](docs/course/COURSE_SUBMISSION.md)从工作区生成 `outputs/course/pj-arm-code.zip`，包含使用说明和文件校验清单。保留 Lift 适配 ACT、划分及训练统计量，排除历史自采专家及其专用测试、组员目录、权重、缓存与结果附件。新目录按真实 Git 基线解压，校验文件通过，公共测试 3 项通过。Lift 无缓存时 54 项通过、1 项跳过，接入本机缓存后 55 项通过。完整入口预览 6 个阶段。下一步定稿时核对成员分工及单独交付的资源，不把本次检查当作空白环境复现。
+
+## 3.2 初态生成与官方示范重放（2026-12-15）
+
+`src/mlpj/lift/data/` 中的 `prepare_random_lift_states.py`、`prepare_object_lift_states.py` 和 `replay_lift_source.py` 移除工作目录切换，使用项目根目录定位相对路径。保留命令、主种子和逐轮采样顺序，区分随机集行号与官方示范名。随机集复用仍交给 `evaluation_ids` 校验。配对模型只在本机编译时重定位资产路径，保留原 XML 来源。检查已有输出，清单独占创建，异常初态会报告索引。新增相对路径、导入、输出保护及动作前状态对照测试。
+
+在 WSL2 Python 3.11.17、robosuite 1.5.1 和 MuJoCo 3.3.0 中，将 `e5eee6b` 与当前代码输出到不同临时目录。主种子 20261103、数量 3 的临时随机集 HDF5 完全相同。另从原始 `random_dev100_v1` 派生方块、圆柱和球各 100 条配对状态，经编译和前向检查，三份 HDF5 分别与旧版逐字节一致。清单校验排除生成器源码与临时路径后相同。已从仓库外验证相对配置和初态复用，正式四套 HDF5 及同名 JSON 的 SHA256 前后未变。官方 `demo_0` 至 `demo_2` 无相机重放分别为 59、58、57 步，结果 JSON 逐字节一致。以上仅验证数据与动作兼容性，未再生成正式随机集、训练或运行 ACT 闭环。
+
+三个入口 `--help` 通过。默认 pytest 运行 `test_data_entrypoints.py`、`test_reproduction.py`、`test_object_variants.py` 共 14 项和 8 个子测试通过。因 3.1 所述相机脚本加载问题，全套使用 `python -m pytest --assert=plain -q tests/lift/`，46 项和 32 个子测试通过。下一批拟整理评测入口，合并重复命令仍待审核。
+
+## 3.1 示范划分、缓存与检查（2026-12-15）
+
+`src/mlpj/lift/data/` 下的 `prepare_lift_splits.py`、`cache_lift_data.py`、`inspect_lift_dataset.py` 改用项目根目录解析内置路径，显式调用主函数才解析参数、读写数据。保持原入口和相对输出规则。划分阶段明确拒绝重复编号、缺帧的整条示范、任务不符和训练数据非有限值。新增 `tests/lift/test_data_entrypoints.py` 覆盖导入、预览目录保护与缓存动作复核。
+
+在 WSL2 Python 3.11.1 下，将 `e5eee6b` 和本次实现分别指向临时项目目录，共用只读的本机 PH 输入。划分及两档统计量（944、2357 帧）逐字节相同。仅在临时划分副本选取 0 号示范检查缓存，59 帧的状态、动作、双路 RGB、数据类型、分块、压缩方式及文件属性一致，复用检查通过。0 号官方动作最大绝对差约 2.96e-8，六份预览逐字节一致。未重建正式缓存、训练或评测。
+
+三个入口的 `--help` 均通过。默认 pytest 单独运行相机输出冲突子测试也会触发 `AssertionRewritingHook` 缺少 `get_code`，涉及 `runpy` 加载同名测试模块。用 `python -m pytest --assert=plain -q tests/lift/` 保留断言并关闭断言重写，43 项测试和 27 个子测试通过。相机入口问题留待 3.5 核查。下一批拟整理初态生成与示范重放。
+
+## 目录调整规划（2026-12-15）
+
+[2.3 迁移方案](docs/course/CODE_LAYOUT_PLAN.md)列出 18 个调用 `chdir` 的非专家模块及其回归检查。已核对单轮两个入口均调用 `run_worker()`，拟在 3.3 合并。下一批仅计划处理划分、缓存和数据检查三个模块的导入行为。尚未改动源码或验证运行效果。
+
+## 课程与历史文档归类（2026-12-15）
+
+[课程要求](docs/course/Final_PJ.pdf)和[提交清单](docs/course/COURSE_SUBMISSION.md)归入 `docs/course/`，[历史结构审查](archive/docs/STRUCTURE_AUDIT.md)归入 `archive/docs/`。已核对迁移时的文件校验值和相对链接，未运行训练或仿真。Lift 的 PH 数据、训练与评测入口均未变化。后续按清单核对 Lift 的目录职责和调用关系。
+
+## 课程代码包范围（2026-12-15）
+
+按 [提交范围清单](docs/course/COURSE_SUBMISSION.md) 核对了 `e5eee6b` 的跟踪路径。Lift 保留 PH 训练评测、固定划分、训练统计量、跨物体与阶段诊断代码。早期自采专家仅留开发仓库，组员补丁未整合。已核对候选 Python 文件中没有对 `mlpj.lift.experts` 的直接引用。未移动文件或重跑实验，尚需检查提交副本中的 README 引用和 Git 版本读取。
+
 ## 独立选择 ACT Decoder 输出层（2026-12-14）
 
 [两个任务的参数入口](README.md#act-decoder-输出层)各自读取本任务的 YAML。Lift 在 [默认配置](configs/lift/default.yaml) 中设置 `model.decoder_output_layer: 0`，即 4 层中的首层。Push-T 的独立默认值为 `-1`。训练和完整流程接受 `--decoder-output-layer 0` 或 `--decoder-output-layer -1`。新权重记录实际层号，独立评测默认 `eval.decoder_output_layer: null`，从 checkpoint 恢复。历史 Lift 权重无字段时沿用首层。评测显式要求的层与记录不符、权重内部多处记录冲突，都会中止。
@@ -63,7 +107,7 @@ Push-T新增独立RoboDojo子模块、设备兼容补丁、场景/通信检查�
 
 在既有WSL ml环境可编辑注册mlpj，未安装或升级其他依赖。12项测试全部通过，不再因路径缺缓存而跳过；默认资源、100初态校验、清单引用与新CLI通过。无相机物理20步通过，GPU/GLFW双相机单初态100步回归保存在outputs/lift/migration_smoke_v1/episode_0000/：第44步抬升、第54步规则生效、2秒及final成功；与迁移前对应smoke的动作、方块高度、末端位置及开度最大差0。该回归不等于重做100轮正式实验。
 
-数据与权重、上游源码及安装元信息仍被忽略；当前顶层任务目录符合新结构。原理稿PERFORMANCE_THEORY.md当前仍未找到，未擅自重建。需要重跑历史任务时从新YAML配置独立实验，不能把旧冻结路径直接当现有路径。物理和模型检查因Numba缓存/设备访问限制经授权在沙箱外执行。详细初查与补迁结果见docs/STRUCTURE_AUDIT.md。未commit、push或发布。
+数据与权重、上游源码及安装元信息仍被忽略；当前顶层任务目录符合新结构。原理稿PERFORMANCE_THEORY.md当前仍未找到，未擅自重建。需要重跑历史任务时从新YAML配置独立实验，不能把旧冻结路径直接当现有路径。物理和模型检查因Numba缓存/设备访问限制经授权在沙箱外执行。详细初查与补迁结果见[历史结构审查](archive/docs/STRUCTURE_AUDIT.md)。未commit、push或发布。
 
 ## 本机目录初查（2026-11-04，迁移前）
 
@@ -71,7 +115,7 @@ Push-T新增独立RoboDojo子模块、设备兼容补丁、场景/通信检查�
 
 原checkpoint与随机集SHA256均与既有记录一致；70条缓存编号完整、状态动作及双相机形状符合约定。新默认配置目前找不到这些资源，experiments中已更新的新路径亦未落到实际文件。旧third_party/act是未忽略的嵌套上游Git仓库，应避免误加或覆盖适配副本；其他旧scripts/third_party残留主要为pycache。未提交原理稿PERFORMANCE_THEORY.md在本检出未找到，待查原工作区或备份。
 
-复用现有WSL ml环境、临时指定PYTHONPATH后，测试11通过/1因新缓存路径为空跳过，包初始化不加载仿真，根目录定位与文档链接通过；当前ml环境尚未注册mlpj。本次只核查和记录，没有移动/删除资源、安装依赖、运行训练或闭环，也没有commit/push。详细范围和待办见docs/STRUCTURE_AUDIT.md。下一步应先完成本机忽略资源的迁移，再做新入口资源和单轮回归，不能把此次检查写成真实仿真验收。
+复用现有WSL ml环境、临时指定PYTHONPATH后，测试11通过/1因新缓存路径为空跳过，包初始化不加载仿真，根目录定位与文档链接通过；当前ml环境尚未注册mlpj。本次只核查和记录，没有移动/删除资源、安装依赖、运行训练或闭环，也没有commit/push。详细范围和待办见[历史结构审查](archive/docs/STRUCTURE_AUDIT.md)。下一步应先完成本机忽略资源的迁移，再做新入口资源和单轮回归，不能把此次检查写成真实仿真验收。
 
 ## 最近实验摘要（历史结果，2026-11-04）
 

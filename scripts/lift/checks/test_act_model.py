@@ -1,5 +1,6 @@
 """运行入口；实现位于 mlpj.lift.checks.test_act_model。"""
-import runpy
+
+from mlpj.lift.checks.test_act_model import main
 
 if __name__ == "__main__":
-    runpy.run_module("mlpj.lift.checks.test_act_model", run_name="__main__")
+    main()

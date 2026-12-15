@@ -11,7 +11,8 @@ import pytest
 import yaml
 
 from mlpj.pusht import decoder
-from scripts.pusht.checks.serve_act_policy import bind_checkpoint
+from mlpj.pusht import policy_server
+from mlpj.pusht.policy_server import bind_checkpoint
 
 ROOT = Path(__file__).resolve().parents[2]
 UPSTREAM = ROOT / "third_party/pusht/RoboDojo/XPolicyLab"
@@ -131,3 +132,25 @@ def test_new_training_artifacts_and_best_binding(tmp_path):
     frozen.write_text("decoder_output_layer: 0")
     with pytest.raises(ValueError, match="result.json"):
         decoder.verify_training(tmp_path, params, result, None)
+
+
+def test_service_snapshot_keeps_entry_and_implementation(tmp_path):
+    policy_server.snapshot_sources(tmp_path)
+    for name, source in (
+        ("server_source.py", policy_server.SERVER_ENTRY),
+        ("policy_server.py", Path(policy_server.__file__)),
+        ("decoder.py", Path(decoder.__file__)),
+    ):
+        assert (tmp_path / name).read_bytes() == source.read_bytes()
+
+
+@pytest.mark.parametrize("evaluation,limit", [(False, 51), (True, 600)])
+def test_service_rejects_overlong_episode_before_creating_output(tmp_path, evaluation, limit):
+    from argparse import Namespace
+
+    output = tmp_path / "service"
+    args = Namespace(output=output, evaluation=evaluation, max_actions=limit + 1,
+                     max_existing_gpu_mib=9, max_existing_gpu_utilization=0)
+    with pytest.raises(ValueError, match="max-actions"):
+        policy_server.run_server(args)
+    assert not output.exists()

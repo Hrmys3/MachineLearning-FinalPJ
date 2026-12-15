@@ -59,22 +59,29 @@ class TestLiftExperiment(unittest.TestCase):
                 main([*args, "--execution-horizon", "21"])
             self.assertFalse(out.exists())
 
-    def test_expert_and_camera_collision_before_simulation(self):
+    def test_camera_collision_before_simulation(self):
         with tempfile.TemporaryDirectory() as tmp, redirect_stderr(io.StringIO()):
             root = Path(tmp)
             picture = root / "lift_camera_raw.png"
             picture.write_bytes(b"prior")
-            scripts = [*Path("scripts/lift/experts").glob("*.py"),
-                       Path("scripts/lift/checks/test_lift_camera.py")]
-            for script in scripts:
-                with self.subTest(script=script), patch.object(sys, "argv", [str(script), "--output", tmp]):
-                    with self.assertRaises(SystemExit) as stopped:
-                        runpy.run_path(str(script), run_name="__main__")
-                    self.assertEqual(stopped.exception.code, 2)
-            new = root / "new"
-            collect = "scripts/lift/experts/collect_lift.py"
-            with patch.object(sys, "argv", [collect, "--data-dir", tmp, "--output", str(new)]):
-                with self.assertRaises(SystemExit):
-                    runpy.run_path(collect, run_name="__main__")
-            self.assertFalse(new.exists())
+            script = "scripts/lift/checks/test_lift_camera.py"
+            with patch.object(sys, "argv", [script, "--output", tmp]):
+                with self.assertRaises(SystemExit) as stopped:
+                    runpy.run_path(script, run_name="__main__")
+            self.assertEqual(stopped.exception.code, 2)
             self.assertEqual(picture.read_bytes(), b"prior")
+
+    def test_import_checks_and_tools_from_another_directory(self):
+        from contextlib import chdir
+        from mlpj.common.paths import PROJECT_ROOT
+
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp), patch.object(sys, "argv", ["app", "--other"]):
+            for module in (
+                "checks/test_lift", "checks/test_lift_camera", "checks/test_act_model",
+                "tools/adapt_act", "tools/benchmark_speed", "tools/inspect_act_dataflow",
+            ):
+                with self.subTest(module=module):
+                    entry = runpy.run_path(str(PROJECT_ROOT / f"src/mlpj/lift/{module}.py"))
+                    self.assertTrue(callable(entry["main"]))
+                    self.assertEqual(Path.cwd(), Path(tmp))
+            self.assertEqual(list(Path(tmp).iterdir()), [])

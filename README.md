@@ -11,6 +11,16 @@
 | 控制与评价 | 20 Hz，抬升高度、持续保持、首次抬升步数 | 25 Hz，原生任务成功、持续覆盖、两项同时成功 |
 | 参数与划分 | [Lift 参数](configs/lift/default.yaml) · [示范划分](data/lift/lift_act/splits.json) | [Push-T 参数](configs/pusht/default.yaml) · [示范划分](configs/pusht/splits_v1.json) · [布局与评测](configs/pusht/eval_protocol_v1.yaml) |
 
+## 代码导航
+
+| 要查看的环节 | Lift | Push-T |
+|---|---|---|
+| 数据与训练 | [划分与归一化](src/mlpj/lift/data/prepare_lift_splits.py) → [训练与掩码损失](src/mlpj/lift/train/train_act_lift.py) | [同索引动作与数据集](src/mlpj/pusht/act_dataset.py) → [固定划分训练](src/mlpj/pusht/trainer.py) |
+| 推理与评分 | [单轮控制与保持规则](src/mlpj/lift/eval/eval_act_one.py) → [批量汇总](src/mlpj/lift/eval/run_act_validation.py) | [策略服务](src/mlpj/pusht/policy_server.py) → [仿真客户端](scripts/pusht/checks/check_act_eval_link.py) → [批量评测](src/mlpj/pusht/eval_batch.py) |
+| 运行与检查 | [完整运行](#完整运行-lift) · [分步训练](#分步训练-lift) · [推理与评测](#推理与评测) | [完整运行](#完整运行-push-t) · [分步训练](#分步训练-push-t) · [闭环评测](#闭环评测) |
+
+Lift 的 `act` 使用纯 ACT，`act_hold` 在满足条件后由规则接管。Push-T 的固定划分训练、[fixed92 单示范与混合控制](experiments/pusht/fixed_layout92_act_v1/README.md)使用不同的训练数据、模型和运行入口。对照时请记录策略、权重、初态来源和每次执行长度。
+
 ## 目录结构
 
 ```text
@@ -214,7 +224,7 @@ MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_act_validation.py \
 单初态推理、批量开发评测与动画总览：
 
 ```bash
-MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/eval_act_logged.py --output outputs/lift/act_random_single_v2
+MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/eval_act_one.py --output outputs/lift/act_random_single_v2
 python scripts/lift/eval/run_act_validation.py --output outputs/lift/act_random100_v2
 # 已完成的实验可单独拼接；若批量入口已自动生成，则不必重复执行
 python scripts/lift/eval/make_eval_grid.py --input outputs/lift/act_random100_v2 --output outputs/lift/act_random100_v2_grid.gif
@@ -561,6 +571,18 @@ python -m json.tool outputs/pusht/act20_final_new/result.json
 - [固定布局 92](experiments/pusht/fixed_layout92_act_v1/README.md) 使用单示范权重。入口默认定位仓库子模块。历史训练需要原始 373 帧示范，部分融合实验还依赖历史离线报告和预测缓存。
 - [多布局混合策略](docs/pusht/DIVERSE_TRAINING_AND_INFERENCE.md)的 1,000 / 1,500 步延时诊断与 600 步评测分开统计。
 - [ACT 姿态先验配对消融](experiments/pusht/act_prior_ablation_v1/FROZEN_PLAN.md)比较同一布局下开启和关闭先验的影响。冻结表引用的运行清单位于原实验机，仓库提供[诊断输入校验清单](configs/pusht/diverse_diagnostic_inputs.json)。
+
+## 自动化测试
+
+在所选环境注册源码包后，从仓库根目录分别运行。Push-T 设备路由检查需要先核对 [RoboDojo 补丁](env/pusht/README.md)，其余依赖见[分任务测试](docs/REPOSITORY_LAYOUT.md#分任务测试)。
+
+```bash
+python -m pytest -q tests/common
+python -m pytest -q tests/lift
+python -m pytest -q -rs tests/pusht
+```
+
+每条命令使用独立 Python 进程。单元测试检查数据、控制、指标与错误处理。真实相机、训练和闭环验证分别按对应任务的步骤执行。
 
 ## 文件管理
 

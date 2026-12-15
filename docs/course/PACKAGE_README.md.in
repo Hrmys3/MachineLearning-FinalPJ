@@ -1,0 +1,30 @@
+# 课程代码包使用说明
+
+这是基于 Git 提交 `@BASE@` 的工作区快照。代码包中的改动尚未单独提交。文件内容以包内 `SHA256SUMS` 为准，不能只用基线提交号描述这份代码。
+
+## 阅读与运行
+
+直接解压可阅读 [README](README.md)、任务代码和测试。完整训练与环境检查还会读取 Git HEAD 和子模块版本。需要运行时，请在存有压缩包的目录下用 Bash 执行以下命令。只在新建的空目录操作，避免覆盖已有项目。
+
+```bash
+(
+  set -e
+  test ! -e pj-arm-course
+  git clone --no-checkout https://github.com/Hrmys3/MachineLearning-FinalPJ.git pj-arm-course
+  cd pj-arm-course
+  git update-ref --no-deref HEAD @BASE@
+  git read-tree HEAD
+  git show HEAD:.gitignore >> .git/info/exclude
+  unzip -n ../@ZIP@
+  sha256sum -c SHA256SUMS
+)
+```
+
+确认上面的命令成功后进入 `pj-arm-course`，依次按 [环境要求](README.md#环境要求)和[公共准备](README.md#公共准备)注册源码包。以上步骤只在新检出中设置基线和索引，工作文件来自压缩包。Git 状态中会显示相对基线的修改、新增和未收录文件。切换分支或还原工作树会改变提交版代码。
+
+## 外部资源与范围
+
+- Lift 使用包内适配的 ACT 和固定划分。请另外准备 PH 示范与 CUDA、渲染环境。相机检查与训练使用 Python 3.11。演示数据、初态文件、训练权重和日志均需另备。
+- Push-T 按 [第三方源码与设备](README.md#第三方源码与设备)初始化 RoboDojo 及嵌套子模块，核对补丁、仿真资产和分环境依赖。RoboDojo 的固定提交为 `@ROBO@`，XPolicyLab 为 `5d0be1499634d3176258c8f2e31f5fe816497b0a`。策略服务与仿真端需要配套环境和设备。
+- 本包保留控制器、分析程序及依赖的冻结计划。文档中引用的历史结果、重放数据和运行清单未随包交付。冻结计划内的 `outputs/pusht/checks/diverse_final20_1500_v1/parameters.yaml` 是原实验机的外部输入，缺少它时无法复核该项绑定。冻结文件按原样保留。
+- 成员名单与分工须按最终确认的信息补充。原始示范、权重、实验结果附件、个人报告与课堂展示材料分开管理。
