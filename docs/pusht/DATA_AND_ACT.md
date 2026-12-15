@@ -4,7 +4,7 @@
 
 官方示范来自 [RoboDojo-Benchmark/RoboDojo](https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo)。[固定划分](../../configs/pusht/splits_v1.json)指定数据版本 `1127bda94f172d757386945af3eb3a6754d1a4e6`。该版本双 X5 的 Push-T 示范共 100 个 HDF5 文件，按元数据合计约 27.9 GB。一次正式实验只需下面两组中的一组。
 
-在已安装 `huggingface_hub` 的 Python 环境中，从仓库根目录执行所选命令。两组均按划分文件中的实际编号逐条下载，包含 `valid20`，不含 `heldout20`。两个预算共用同一目录，已准备 `train50` 的 70 条示范时无需另下 `train20`。已有对应示范可直接进行[训练前检查](../../README.md#push-t-训练前检查)。
+在已安装 `huggingface_hub` 的 Python 环境中，从仓库根目录执行所选命令。两组均按划分文件中的实际编号逐条下载，包含 `valid20`，不含 `heldout20`。两个预算共用同一目录，已准备 `train50` 的 70 条示范时无需另下 `train20`。已有对应示范可直接进行[训练前检查](RUN.md#push-t-训练前检查)。
 
 | 资源 | 仓库内路径 | 用途 |
 |---|---|---|
@@ -33,7 +33,7 @@ for episode_id in split["train20"] + split["valid20"]:
 PY
 ```
 
-下载结束后运行 [train20 的 CPU 检查](../../README.md#push-t-训练前检查)。
+下载结束后运行 [train20 的 CPU 检查](RUN.md#push-t-训练前检查)。
 
 ### 下载 train50
 
@@ -55,11 +55,11 @@ for episode_id in split["train50"] + split["valid20"]:
 PY
 ```
 
-下载结束后运行 [train50 的 CPU 检查](../../README.md#push-t-训练前检查)。
+下载结束后运行 [train50 的 CPU 检查](RUN.md#push-t-训练前检查)。
 
 ### 仅下载调试示范
 
-只做接口调试或[短训练](../../README.md#分步训练-push-t)时可选这组。0、1 号均在训练池内，正式训练还需其余训练示范和验证集。
+只做接口调试或[短训练](RUN.md#分步训练-push-t)时可选这组。0、1 号均在训练池内，正式训练还需其余训练示范和验证集。
 
 ```bash
 python - <<'PY'
@@ -76,7 +76,7 @@ PY
 
 ## 训练前检查的范围
 
-使用 [README 中与预算对应的命令](../../README.md#push-t-训练前检查)单独执行 `train_act.py --prepare-only`。这一步需要当前项目和 XPolicyLab 的 Git 检出及训练依赖，无需仿真资产或 GPU。程序会读取整批 HDF5 计算哈希，大文件较多时需要等待。检查后请保留输出目录，正式训练另选新目录。
+使用 [运行指南中与预算对应的命令](RUN.md#push-t-训练前检查)单独执行 `train_act.py --prepare-only`。这一步需要当前项目和 XPolicyLab 的 Git 检出及训练依赖，无需仿真资产或 GPU。程序会读取整批 HDF5 计算哈希，大文件较多时需要等待。检查后请保留输出目录，正式训练另选新目录。
 
 | 检查项 | 已有入口执行的操作 |
 |---|---|
@@ -85,7 +85,7 @@ PY
 | 训练统计量 | 仅用所选训练示范的真实帧计算，写入 `dataset_stats.pkl`。验证集和保留集均不参与统计 |
 | 文件记录 | 在 `parameters.yaml` 的 `data_sha256` 中记录本地各示范的 SHA256，便于对照后续运行 |
 
-**通过标准**为进程退出码 0，`result.json` 中 `ok`、`prepared` 均为 `true`，`budget` 和 `train_count` 对应所选的 `train20` / 20 或 `train50` / 50，`valid_count` 为 20，`train_frames` 大于 0。满足这些条件后可继续[完整实验](../../README.md#完整运行-push-t)或[单独训练](../../README.md#分步训练-push-t)。
+**通过标准**为进程退出码 0，`result.json` 中 `ok`、`prepared` 均为 `true`，`budget` 和 `train_count` 对应所选的 `train20` / 20 或 `train50` / 50，`valid_count` 为 20，`train_frames` 大于 0。满足这些条件后可继续[完整实验](RUN.md#完整运行-push-t)或[单独训练](RUN.md#分步训练-push-t)。
 
 该步骤没有与官方文件逐个比对哈希，也没有解码相机图像。训练和验证取样时才会解码对应帧的三路 RGB。仅通过 CPU 检查仍可能在后续取样时遇到图像问题。
 
@@ -95,7 +95,7 @@ PY
 |---|---|
 | `FileNotFoundError: 缺少episode: [...]` | 先核对版本目录和文件名。若几乎全部缺失，检查是否多嵌套了一层 `data/RoboDojo/...`。路径正确后，将报错中的编号列表替换到上方调试命令的 `[0, 1]` 处，只补下缺少的示范 |
 | HDF5 无法打开、字段缺失、频率或形状异常 | 核对文件与固定版本、双 X5 任务和示范编号是否匹配。保留异常文件与日志，确认原因后再从固定版本重新获取对应文件。不要从划分中删除失败编号 |
-| `ModuleNotFoundError` 或 Git 报错 | 确认当前 Python 已完成[公共准备](../../README.md#公共准备)，再检查训练依赖和 [XPolicyLab 子模块](../../README.md#第三方源码与设备)。依赖导入失败时可能还没有 `result.json` |
+| `ModuleNotFoundError` 或 Git 报错 | 确认当前 Python 已完成[公共准备](../../README.md#公共准备)，再检查训练依赖和 [XPolicyLab 子模块](RUN.md#第三方源码与设备)。依赖导入失败时可能还没有 `result.json` |
 | `FileExistsError` | 检查入口会在读取示范之前创建输出目录。即使上次失败，也要换新的 `check_dir`，例如 `outputs/pusht/checks/train20_prepare_retry1` |
 
 处理后重新检查同一预算。若生成了失败的 `result.json`，可查看其 `error` 字段和终端报错。不要将检查目录传给评测入口，检查阶段不会产生模型权重。
@@ -114,43 +114,21 @@ python scripts/pusht/train/plot_act_metrics.py --run-dir outputs/pusht/act20_new
 
 已启动的训练应继续使用其启动时的脚本，结束后再执行补图命令，不在运行中修改其源码。
 
-正式训练时移除 `--prepare-only`，按[设备选择](../../README.md#选择解释器和-gpu)设置 `POLICY_GPU_UUID`，传入 `--gpu-uuid "${POLICY_GPU_UUID:?}"`、正式的更新次数、验证间隔和全新输出目录。可按实验方案指定 `--batch-size` 和 `--seed`。脚本在初始化 CUDA 前再次检查目标卡 UUID、显存占用与利用率。
+正式训练时移除 `--prepare-only`，按[设备选择](RUN.md#选择解释器和-gpu)设置 `POLICY_GPU_UUID`，传入 `--gpu-uuid "${POLICY_GPU_UUID:?}"`、正式的更新次数、验证间隔和全新输出目录。可按实验方案指定 `--batch-size` 和 `--seed`。脚本在初始化 CUDA 前再次检查目标卡 UUID、显存占用与利用率。
 
 训练入口默认每100次更新向终端输出最近窗口的L1、KL、总损失和裁剪前梯度范数均值；可用`--log-every`只调整输出频率，不改变训练或`metrics.jsonl`逐次记录。每次valid20验证后输出当前L1/KL/总损失、历史最低valid20 L1对应的best更新数、是否保存新best、已用时间与粗略剩余时间；启动时输出数据预算、帧数、GPU UUID和输出路径。剩余时间是根据当前平均耗时估计，包含验证开销，早期可能不稳定。完整数据以`metrics.jsonl`和运行目录下的`parameters.yaml`为准；已有train20_v1使用其启动时的源码快照，不回填终端输出。
 
-## 已训练的模型与权重来源
+## 模型与权重来源
 
-项目使用 RoboDojo 配套 XPolicyLab 的 ACT 实现，训练入口负责数据切片、统计量和选模。下表取对应 `outputs/pusht/train/<运行名>/result.json` 的 `best_valid_l1`，为验证起点上归一化的动作误差。
+项目使用 RoboDojo 配套的 XPolicyLab ACT。使用固定划分训练生成的模型时，将同次训练的 `parameters.yaml`、`result.json`、`dataset_stats.pkl`、`sources/` 和权重保存在同一目录。正式评测默认选择 `policy_best.ckpt`，同时保留 `policy_last.ckpt` 供来源校验。加载旧模型时核对 Decoder 输出层、动作表示和训练数据，切换取层需要重新训练。
 
-| 训练运行 | 更新数 | 最低 valid20 L1 |
-| --- | ---: | ---: |
-| train20_v1 / train50_v1（历史首层） | 各 10,000 | 0.51186 / 0.48699 |
-| train20_decoder_final_v1 / train50_decoder_final_v1（末层） | 各 10,000 | 0.45545 / 0.47021 |
-| train50_absolute_early_b8_v1 | 10,000 | 0.24389 |
-| train50_high_budget_v1 | 100,000 | 0.23470 |
-
-旧模型需匹配训练时的 Decoder 输出层。抽样、批量或训练预算不同的行不能用于单独归因。开发布局成功须读取物理回合结果。fixed92 使用独立采集的成功专家轨迹训练，权重、统计量与复现条件见[单示范实验说明](../../experiments/pusht/fixed_layout92_act_v1/README.md)。
-
-## 早期两条示范的检查范围
-
-以下为2026-11-07用户按指导执行并反馈的结果；文档更新时只复核源码和必要的CPU检查，不把终端反馈写成新的GPU实验。
-
-| episode | 字节数 | 时间点数 | SHA256 |
-| --- | ---: | ---: | --- |
-| 0 | 296260537 | 359 | `bd4907829ffd6f26c16f099233224282e3f52284023ca7ec11af41a46d623966` |
-| 1 | 432310016 | 512 | `3984f2223c4ac57946dd9cbf38c8457ebd9c5f80267583c9b406d1e410bd2a3f` |
-
-两条文件大小和官方SHA256相符。第0条另确认HDF5格式、data_format_version=v1.0，以及指令“Push the T-shaped block to align it precisely with the gray T-shaped pad.”；两条frequency均为25Hz，joint状态和动作分别为(T,14)，全部有限。第0条还逐项检查了state/action全部关节及位姿字段的有限性；第1条尚未同样检查全部位姿字段。
-
-两条joint数据在所有可比较位置均满足`action[:-1] == state[1:]`，逐值最大差为0。第0/1条末动作与末状态最大差分别约1.8672e-5、1.0431e-5；末动作缺少文件内下一帧可供比较，不能据变化小认定为填充。当前组件保留末动作，截断动作块之后的位置才标记为padding。这个数值关系不证明动作等于原始控制命令，也不独立证明图像与状态的物理时间完全同步；示范物理回放待做。
-
-第0条三路相机在0、179、358帧均经官方`decode_image_bit`解码为480×640×3 uint8；用户生成`outputs/pusht/checks/demo0_contact_sheet.png`并反馈图片正常。第1条三路首末帧解码正常且有变化，尚无该条图像目视反馈。未检查两条示范的每一帧，也未核验其余98条示范内容。
+fixed92 使用在重建初态上独立采集的专家轨迹。所需权重、统计量和离线产物见[单示范实验说明](../../experiments/pusht/fixed_layout92_act_v1/README.md)。
 
 ## 固定划分
 
 唯一配置为[configs/pusht/splits_v1.json](../../configs/pusht/splits_v1.json)。固定种子20261107，0、1号用于接口调试，显式放入训练池；其余2—99号打乱后取58条补足训练池，随后20条验证、20条保留测试。`train20 == train50[:20]`、`train50 == train60[:50]`；train60、valid20、heldout20互斥并覆盖0—99。已检查过的0、1号不得改称独立测试数据。
 
-2026-11-29 验收的 train50、valid20、heldout20 合计 90 条，25,093,548,020 字节，长度 155–772 帧。90 条数值检查通过；按首、中、末帧抽查三路相机，810 张图像全部可解码且有像素变化。train20 与 train50 分别使用 7,123、16,696 个真实帧计算各自统计量。详见[数据验收清单](../../experiments/pusht/data_train_ready_20261129/summary.json)。保留集在冻结模型与协议后使用，正式划分不可随模型成败调整。
+训练统计量只使用所选预算的真实帧，验证和保留集均不参与估计。冻结模型和协议后再使用保留集。
 
 ## 上游 ACT 审计
 
@@ -186,21 +164,6 @@ sample = PushTACTDataset(base, episodes, [0, 1], stats).get_at(0, 12)
 print([(tuple(x.shape), str(x.dtype), str(x.device)) for x in sample])
 PY
 ```
-
-## 早期训练接口验收（2026-11）
-
-本节数值来自单批次与短训练诊断。每次使用GPU前重新检查实时UUID、显存和利用率，历史快照不可复用。
-
-用户已执行`scripts/pusht/checks/check_act_batch.py`，证据`outputs/pusht/checks/act_batch_ukd37nn7/`为ok:true：单样本、三路原尺寸图像、50步动作块，完成一次优化器更新和(1,50,14)推理；参数变化约1e-5，PyTorch峰值1513.5MiB。使用0/1两条诊断统计量，没有保存checkpoint；记录中的config.batch_size=2是未使用的解析器默认值，实际batch size为1。此样本没有padding，因此不受下面损失修正影响。
-
-`src/mlpj/pusht/act_training.py`的`valid_act_losses`将固定上游ACT的masked L1从包含填充位置的分母换算为有效元素平均；必须只转换一次，掩码长度必须匹配模型动作块。合成CPU检查中，50个/1个有效动作的相同误差均得到L1=2，填充梯度为0。
-
-`scripts/pusht/train/train_act_smoke.py`现已创建，默认20次更新、batch size 1、有效元素平均L1、KL权重10、梯度裁剪1、无AMP。仅episode 0参与训练/统计量，episode 1是诊断验证，仍属于正式训练池。验证使用固定帧与fork_rng种子1000；保存parameters.yaml、源码、逐次指标、best/last模型及统计量，并计划检查最后模型重载的推理一致性。best允许在第0次更新被选中；该目录没有用于断点续训的优化器状态。2026-11-19已完成20次更新的GPU诊断和last模型/统计量重载：退出码0、ok:true，推理输出(1,50,14)重载最大差0。证据`outputs/pusht/act_smoke_20261119_v1/`，小型记录见[实验摘要](../../experiments/pusht/act_smoke_20261119/summary.json)。诊断验证总损失100.66808→66.99278，但L1 9.41976→9.46229略升，主要是KL下降；不能据此声称动作预测泛化改善。运行命令见根README。
-
-真实模型部署的离线对照已在显式FP32下通过三帧检查；默认设置的内存布局相关差异和一次夹爪越界被单独保留，详情见[部署对照](ACT_DEPLOYMENT_CHECK.md)。真实模型服务与EvalEnv的单动作联动已通过，并完成固定布局0的51动作跨块短回合，实际网络前向2次、物理步510次，T未移动且无任务成功，详见[联通与短回合说明](ACT_EVAL_LINK.md)。后续固定划分训练与单布局闭环见[评测协议](EVAL_PROTOCOL.md)。
-
-Push-T不导入Lift代码；独立维护机器人、25Hz控制、相机、14维动作、环境依赖与实验资源。mlpj包壳、common、根文档和Git历史仍共享。`pusht`分支隔离开发历史，不能隔离本机Python环境、资源文件或GPU，细则见[结构说明](../REPOSITORY_LAYOUT.md)。
-
 
 ## 固定训练样本的隐变量与动作分布审计
 
@@ -250,7 +213,7 @@ Push-T 新训练读取[独立 YAML](../../configs/pusht/default.yaml) 的 `model
 
 固定版本 XPolicyLab 的 Transformer 返回 `[7, B, 50, 512]`，按层、批次、动作查询和隐藏特征排列。原版 DETRVAE 取 `[0]`，历史末层补丁取 `[-1]`。两者都交给动作头和填充预测头一个 `[B, 50, 512]` 张量。权重键和形状相同，`load_state_dict` 无法识别层号，Git 提交号也不包含未提交的补丁。
 
-设第 $i$ 层的输出为 $h_i$，动作预测为 $W h_i + b$。仅从首层读取时，第 2 至第 7 个 Decoder 块不参与该预测，动作损失对这些块的参数梯度为零。末层输出依赖前六个块，梯度可以传回全部七层。这只说明动作监督能传到哪些层，无法保证末层的闭环成功率更高。[历史记录](#已训练的模型与权重来源)中各训练 10,000 次更新的首层和末层对照，20 条示范的最佳验证 L1 从 0.51186 降到 0.45545，50 条从 0.48699 降到 0.47021，分别降低约 11.02% 和 3.45%。Lift 独立保留历史首层配置。
+设第 $i$ 层的输出为 $h_i$，动作预测为 $W h_i + b$。仅从首层读取时，第 2 至第 7 个 Decoder 块不参与该预测，动作损失对这些块的参数梯度为零。末层输出依赖前六个块，梯度可以传回全部七层。这只说明动作监督能传到哪些层，无法保证末层的闭环成功率更高。比较两种输出层时需控制数据、预算与评测初态，并核对[模型与权重来源](#模型与权重来源)。Lift 独立保留历史首层配置。
 
 **从训练到服务的核对步骤**
 

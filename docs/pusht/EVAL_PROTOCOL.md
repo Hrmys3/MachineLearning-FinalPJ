@@ -1,6 +1,6 @@
 # Push-T 闭环评测协议 v1
 
-配置在[eval_protocol_v1.yaml](../../configs/pusht/eval_protocol_v1.yaml)。单布局和开发组均已有运行记录。最终测试成绩需要独立的冻结清单与逐布局结果。示范的 train / valid / heldout 划分由 [splits_v1.json](../../configs/pusht/splits_v1.json) 单独管理，示范编号与布局编号彼此独立。
+配置在[eval_protocol_v1.yaml](../../configs/pusht/eval_protocol_v1.yaml)。最终测试需要独立的冻结清单与逐布局结果。示范的 train / valid / heldout 划分由 [splits_v1.json](../../configs/pusht/splits_v1.json) 单独管理，示范编号与布局编号彼此独立。
 
 官方布局种子0下的`push_T_0.json`至`push_T_54.json`编号完整。布局 0 已用于接口调试。开发组使用 0–9，最终测试使用 10–29，备用布局为 30–54。先用开发组完成选模与调参，冻结方案后再执行最终测试。
 
@@ -79,7 +79,3 @@ python scripts/pusht/eval/eval_act_one.py --layout-id 0 --checkpoint best \
 ```
 
 仿真结束后在终端 A 按 Ctrl+C 停止服务并检查两卡释放。单轮结果只描述本布局。
-
-## 历史记录
-
-布局0使用20次更新的诊断权重完成一次完整预算检查，证据在`outputs/pusht/eval/layout0_diagnostic_20261125_v1/`，摘要见[实验记录](../../experiments/pusht/layout0_eval_20261125/summary.json)。600次动作、6000物理步、12次实际模型前向均经保存结果核对；T始终未移动，覆盖率为0，第600步原生超时。该次运行使用改进终止分类之前的执行源码，所以原始`result.json`仍写`native_failure_or_timeout`；按当次步数、原生结束/成功标志和当前纯CPU分类规则复核为`native_timeout`，不改写原始产物。受控CPU检查验证原生提前失败、异常和第600步超时均保留计划分母1。历史正式权重 train20_v1、train50_v1 在开发 0 的结果分别位于 `outputs/pusht/eval/train20_best_layout0_v1/` 和 `train50_best_layout0_v1/`。开发组入口为 [eval_act_development.py](../../scripts/pusht/eval/eval_act_development.py)。例如高预算 H50 的 `high_budget_h50_dev_v1/paired_summary.json` 记录计划 10、完成 9、原生及持续覆盖成功均为 0；需保留未完成轮次。fixed92 使用 episode 92 的重建初态，独立于官方布局 0–54。

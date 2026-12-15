@@ -36,7 +36,7 @@ $$
 
 ## 运行入口
 
-在完成[50 条示范训练和开发评测](../../README.md#完整运行-lift)后，从仓库根目录执行。示例读取默认 100 个随机初态，三类共用同一来源。若改用了其他初态路径，同时修改 `--source` 和训练配置。已准备好的配对集可以复用，跳过第一条命令。
+在完成[50 条示范训练和开发评测](RUN.md#完整运行-lift)后，从仓库根目录执行。示例读取默认 100 个随机初态，三类共用同一来源。若改用了其他初态路径，同时修改 `--source` 和训练配置。已准备好的配对集可以复用，跳过第一条命令。
 
 ```bash
 python scripts/lift/data/prepare_object_lift_states.py \
@@ -68,7 +68,3 @@ python scripts/lift/eval/analyze_object_lift_validation.py \
   --input outputs/lift/object_types_dev100_new \
   --output outputs/lift/object_types_dev100_new_analysis
 ```
-
-## 本轮已完成结果（2026-12-05）
-
-300轮均正常完成、30000步两套指标重算通过，25项Lift测试通过。原生任意/连续/最后/2秒保持：方块98/97/97/95，圆柱97/97/97/97，球95/95/95/95（均100分母）；几何最低点2cm四项计数相同。平均有效抬升步数43.23/46.09/47.87，只对已确认97/97/95轮统计。新类型较慢但没有窗口不足；不据小幅差异认定显著优劣。详细失败、配对和验证见[本轮报告](../../experiments/lift/object_types_dev100_v1/REPORT.md)。

@@ -2,7 +2,7 @@
 
 该入口用于环境诊断，不连接策略服务，不执行ACT，不计算Push-T任务成功率。需要已配置的仿真环境、固定版本RoboDojo及其设备补丁、最小资产和生成的X5规划配置，见[资产与规划检查](ASSETS_AND_PLANNER.md)及[设备说明](DEVICE_AND_CLIENT.md)。先在所用Python环境注册mlpj。
 
-从仓库根目录执行，按[设备选择](../../README.md#选择解释器和-gpu)设置同一张空闲仿真卡的物理编号和完整 UUID。
+从仓库根目录执行，按[设备选择](RUN.md#选择解释器和-gpu)设置同一张空闲仿真卡的物理编号和完整 UUID。
 
 ```bash
 nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv
@@ -22,9 +22,3 @@ python scripts/pusht/checks/check_task_interfaces.py \
 部署EvalEnv.take_action与这里的原生TaskEnv不是同一接口。前者在create_eval_env中定义，joint动作的夹爪标量经clip到0～1，再按当前X5范围映射为`-0.01 + 0.054*u`米，并插值执行。本入口不证明该上层转换、WebSocket通信、数据标签或示范时序正确。不要把原始夹爪米数直接输入部署归一化接口。
 
 输出包括protocol.json、源码快照、effective-config.yaml、result.json、运行日志、进程退出状态、GPU前后快照和各阶段PNG。逐次保存结果，任何异常均保留已完成记录与计划重置数，不筛掉困难初态。即使诊断全部通过，也只能说明这个固定布局和小幅动作；不证明任意布局、碰撞安全、任务完成或ACT闭环性能。
-
-## 本机运行记录（2026-11-07）
-
-v1为检查脚本的ListConfig结果序列化失败，主代理停止其异常worker，退出码-9，失败日志独立保留；不是环境检查通过。修复后v2退出码0，3/3重置稳定性及静置、两组重置比较、4/4低层动作响应和回位通过。完整证据在`outputs/pusht/checks/task_interfaces_v2/`，小型结果与校验值见 [实验记录](../../experiments/pusht/interface_check_20261107/README.md)。T实际位置与官方保存布局吻合，静置及小幅动作未记录到T位置变化；没有检测接触力或穿透深度，不能据此排除接触。
-
-脚本的内部worker父PID检查用于防止误调用，不能作为对主动伪造调用的身份认证或安全边界。正常使用必须从公开入口启动，保留父进程超时和完整证据管理。

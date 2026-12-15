@@ -107,7 +107,3 @@ python scripts/common/tools/monitor_hardware.py --output outputs/lift/hardware_p
 训练可选择 `train.cache_mode: raw_ram/processed_ram`，或设置num_workers/pin_memory/persistent_workers/prefetch_factor/non_blocking_transfer；当前禁止RAM缓存与多worker同时开启，避免内存复制。推理可设置eval.episodes_per_worker、num_workers、inference_mode、precision、compile_model。
 
 video.save_rollout关闭动画保存；frame_stride只减少保存帧且保留原动画时长，不改变模型观测；auto_make_grids控制自动总览。CSV、result.json和失败状态始终保存。未实现环境复用、减少相机观测频率或异步视频编码，不应在配置中假设它们已可用。
-
-## 已保存的定量对照
-
-10个固定开发初态、每方案3次重复且完整保存GIF的实际分析见 [推理速度对照](../../experiments/lift/speed_eval10_v1/REPORT.md)。其中包含耗时中位数/范围、配对轨迹核对、初始化与并行开销的解释；不要与此前2初态smoke或关闭视频的测速混合比较。

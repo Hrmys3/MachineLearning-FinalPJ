@@ -27,3 +27,18 @@ No checkpoint download has been published by this project.
 
 MuJoCo and robosuite are installed dependencies, not relicensed by this project.
 No new license for original project code is selected by this documentation.
+
+## Three-dimensional Push-T
+
+[RoboDojo](https://github.com/RoboDojo-Benchmark/RoboDojo) is a Git submodule
+at `f57e1633ffed59761bc8e568cfe7530c4b33381c`. Its nested
+[XPolicyLab](https://github.com/XPolicyLab/XPolicyLab) checkout at
+`5d0be1499634d3176258c8f2e31f5fe816497b0a` provides the ACT policy and
+client/server interfaces. See [Push-T environment requirements](env/pusht/README.md)
+for Isaac Sim, Isaac Lab, CuRobo, and the local compatibility patches.
+
+The fixed split uses [RoboDojo demonstrations](https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo)
+for `push_T/arx_x5` at dataset revision
+`1127bda94f172d757386945af3eb3a6754d1a4e6`. The fixed92 expert recording is
+generated separately. Obtain datasets and simulation assets from their respective
+sources and follow the terms supplied by each provider.

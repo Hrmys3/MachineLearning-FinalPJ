@@ -83,7 +83,7 @@ python scripts/pusht/checks/check_policy_transport.py \
 
 两进程分别使用已有策略Python环境与 Isaac 仿真环境。先在终端A启动只监听回环地址的确定性策略服务；服务端的端口写入新输出目录。终端B先实时核查待用GPU的编号、完整UUID、显存和利用率，再运行仿真检查。示例命令均在仓库根目录执行；每次换新输出目录，仿真脚本在导入Isaac前再次核查GPU必须低于10MiB且利用率为0%。
 
-按[设备选择](../../README.md#选择解释器和-gpu)在对应终端中设置变量。等待终端 A 写入 `port.json` 后再执行终端 B 的命令。
+按[设备选择](RUN.md#选择解释器和-gpu)在对应终端中设置变量。等待终端 A 写入 `port.json` 后再执行终端 B 的命令。
 
 ```bash
 python scripts/pusht/checks/serve_dummy_policy.py \
