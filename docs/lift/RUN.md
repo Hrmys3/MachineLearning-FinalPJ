@@ -140,11 +140,13 @@ MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_act_validation.py \
 | `performance` | 阶段计时、可选CUDA事件、硬件采样、训练Profiler与CPU线程数 |
 | `video` | 单轮GIF保存、保存帧间隔和自动总览。不改变模型观测或控制频率 |
 
-模型结构和输入图像尺寸在推理时读取 checkpoint，修改配置的 `model` 不会改造已有模型。训练预算自动对应相应划分和统计量。PH数据的20Hz控制频率固定。时间集成目前未实现。命令行的 `--policy`、`--steps`、`--checkpoint`、`--initial-states`、`--execution-horizon` 可覆盖配置。批量运行开始时将实际配置冻结为实验目录的 `parameters.yaml`，后续编辑原配置不会影响已启动的子进程。读取器仍兼容旧实验的可信 `.py` 配置快照。分析历史实验时以其冻结配置和源码快照为准，不用当前YAML替代当时参数。
+模型结构和输入图像尺寸在推理时读取 checkpoint，修改配置的 `model` 不会改造已有模型。训练预算自动对应相应划分和统计量。PH数据的20Hz控制频率固定。命令行的 `--policy`、`--steps`、`--checkpoint`、`--initial-states`、`--execution-horizon` 可覆盖配置。批量运行开始时将实际配置冻结为实验目录的 `parameters.yaml`，后续编辑原配置不会影响已启动的子进程。读取器仍兼容旧实验的可信 `.py` 配置快照。分析历史实验时以其冻结配置和源码快照为准，不用当前YAML替代当时参数。
 
-默认使用 100 个固定随机开发初态，生成顺序见[分步准备 Lift](#分步准备-lift)。数据集保存完整模型XML、逐轮仿真状态和采样种子，并校验每个初态可准确恢复。不执行策略或筛掉困难样本。主种子确定一个固定模型，随后使用原生Lift reset采样方块xy位置、yaw和机器人初始化噪声。这是固定几何条件下的开发评测，不等同于所有模型尺寸/场景的泛化或独立最终测试。数据和同名JSON清单位于 `random_set.path`。清单的小型记录见 `experiments/lift/random_dev100/`。数据文件不随普通Git提供，重复生成会拒绝覆盖。调整数量/种子时必须使用新路径建立新版本。
+默认使用 100 个固定随机开发初态，生成顺序见[分步准备 Lift](#分步准备-lift)。数据集保存完整模型XML、逐轮仿真状态和采样种子，并校验每个初态可准确恢复。不执行策略或筛掉困难样本。主种子确定一个固定模型，随后使用原生Lift reset采样方块xy位置、yaw和机器人初始化噪声。这是固定几何条件下的开发评测，不等同于所有模型尺寸/场景的泛化或独立最终测试。数据和同名JSON清单位于 `random_set.path`。数据文件不随普通Git提供，重复生成会拒绝覆盖。调整数量/种子时必须使用新路径建立新版本。
 
-随机初态评测不依赖对应示范缓存，双相机采用已验证的上下翻转、RGB和checkpoint输入尺寸约定。恢复时核对完整仿真状态，运行前核对数据集SHA256、数量和种子。旧20个验证示范初态仍可通过 `--initial-states valid` 使用，并保留缓存首帧图像方向核对。
+随机初态评测不依赖对应示范缓存，双相机采用已验证的上下翻转、RGB和checkpoint输入尺寸约定。恢复时核对完整仿真状态，运行前核对数据集SHA256、数量和种子。`--initial-states valid` 选取 20 个验证示范初态，并核对缓存首帧的图像方向。`--initial-states heldout` 仅在参数冻结后选取 20 个保留示范初态。它读取官方 HDF5 和示范编号映射，检查训练与归一化编号，无需为保留集生成训练缓存。
+
+时间集成默认关闭。单轮和批量评测均支持 `--temporal-ensemble --te-window 10 --te-m 0.01 --te-gripper average`，或用 `--no-temporal-ensemble` 关闭。每个 worker 读取冻结配置，跨回合复用模型时会清空预测历史。规则接管后不再融合。详见[时间集成与保留集对照](../../experiments/lift/temporal_ensemble/README.md)与[接管前双指垫接触诊断](../../experiments/lift/contact_diagnostics/README.md)。
 
 单初态推理、批量开发评测与动画总览：
 
@@ -178,7 +180,7 @@ MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_act_validation.py -
 
 两种策略均记录通用 `first_lift_hold_success`。默认2秒时同时保留 `first_lift_hold_2s_success`：首次连续10步确认的抬升回溯到起点，累计连续40步（20Hz下约2秒）原生高度达标。确认时间计入40步，首次高度条件中断后重抓不抵消失败。达标40步之后的掉落不撤销已完成的2秒保持，但仍记录首次高度条件中断与最终成功。评价确认步数和保持秒数由 `eval.metric_confirmation_steps`、`eval.metric_hold_seconds` 控制。修改后应显式记录协议，指标字段不再冒称2秒。该指标只衡量高度保持，不证明稳定接触。100步内第61步为最后一个能完整观察40步的起点。更晚起点若未观察满，记为 `insufficient_window`，主成功率仍计失败，不删除分母。
 
-每轮 `episode_XXXX/` 保存 `config.json`、`steps.csv`、`result.json` 和 `performance.json`，启用视频保存时另有 `rollout.gif`。CSV 的 `action_source` 标注 ACT 或规则动作。批量实验根目录保存日志、`config.json`、`process_status.json`、`metrics.json` 和性能汇总。汇总成功率以全部预定初态为分母，未完成与异常轮次不计成功，并单独报告。配置记录 checkpoint SHA256、代码提交与工作区状态、数据划分校验值、训练种子和评测协议。配置同时保存评测源码文本快照，以便追溯尚未提交的代码。训练种子读取checkpoint记录。旧checkpoint仅对校验值匹配的已知基线记录为42，其余缺少记录时为null。
+每轮 `episode_XXXX/` 保存 `config.json`、`steps.csv`、`result.json` 和 `performance.json`，启用视频保存时另有 `rollout.gif`。CSV 的 `action_source` 分别用 `act`、`act_te`、`hold_rule` 标注原始 ACT、时间集成和规则动作。批量实验根目录保存日志、`config.json`、`process_status.json`、`metrics.json` 和性能汇总。汇总成功率以全部预定初态为分母，未完成与异常轮次不计成功，并单独报告。配置记录 checkpoint SHA256、代码提交与工作区状态、数据划分校验值、训练种子和评测协议。配置同时保存评测源码文本快照，以便追溯尚未提交的代码。训练种子读取checkpoint记录。旧checkpoint仅对校验值匹配的已知基线记录为42，其余缺少记录时为null。
 
 查看某次实验汇总与进程状态（将目录替换为实际输出目录）：
 
@@ -267,7 +269,7 @@ MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/tools/benchmark_speed.py --k
 
 下例使用[分步训练](#分步训练-lift)生成的 `ph50_train_new` 和 `ph50_eval_h2_new`。若使用[完整入口](#完整运行-lift)，请将权重和参考目录分别换成 `outputs/lift/ph50_h2_new/train/checkpoint.pt` 与 `outputs/lift/ph50_h2_new/eval`。
 
-在现有评测命令上添加 `--phase-diagnostics --episode-ids 11,56`，可仅重放指定初态并保存完整动作块和物理状态。`--episode-ids` 是所选random/valid集合的实际编号，顺序保留。不能同时设置 `eval.episode_limit`。单轮入口的 `--index` 则是筛选后列表中的索引。默认关闭诊断，不改变控制和评价协议。
+在现有评测命令上添加 `--phase-diagnostics --episode-ids 11,56`，可仅重放指定初态并保存完整动作块和物理状态。`--episode-ids` 是所选 random、valid 或 heldout 集合的实际编号，顺序保留。不能同时设置 `eval.episode_limit`。单轮入口的 `--index` 则是筛选后列表中的索引。默认关闭诊断，不改变控制和评价协议。
 
 ```bash
 MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_act_validation.py \

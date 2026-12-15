@@ -29,7 +29,14 @@ ACT 根据当前图像和机器人状态生成一段连续动作。执行长度 
 
 ## 公共准备
 
-小组提交使用 `submission` 分支，已在基线 `d35aced` 上整合各项实验。训练会记录当前提交，Push-T 还会核对子模块版本。复制 `01_代码` 时保留隐藏的 `.git` 目录和 `.gitmodules`，按 [Push-T 运行指南](docs/pusht/RUN.md#第三方源码与设备)初始化子模块。从仓库根目录执行以下命令，在每个运行环境中分别注册源码。需要 setuptools 64 或以上版本，命令只注册本项目。
+小组提交使用 `submission` 分支。已有提交包时，从 `01_代码与README` 打开终端，保留隐藏的 `.git` 目录和 `.gitmodules`。从 GitHub 获取时，在准备存放提交材料的父目录执行以下命令。
+
+```bash
+git clone --branch submission --single-branch https://github.com/Hrmys3/MachineLearning-FinalPJ.git 01_代码与README
+cd 01_代码与README
+```
+
+训练会记录当前提交，Push-T 还会核对子模块版本。运行完整 Push-T 实验前执行 `git submodule update --init --recursive -- third_party/pusht/RoboDojo`，再按 [Push-T 运行指南](docs/pusht/RUN.md#第三方源码与设备)应用补丁。后续 Bash 命令均从仓库根目录执行。在每个运行环境中分别注册源码，需要 setuptools 64 或以上版本。
 
 ```bash
 git rev-parse HEAD
@@ -42,19 +49,24 @@ python -m pip install --no-deps --no-build-isolation -e .
 
 ### 使用随附的模型与实验记录
 
-将 `01_代码`、`02_模型权重` 和 `04_实验结果与可视化` 放在同一层。以下命令在全新代码目录下运行，复核时保留原始模型目录结构。已存在的文件不会被覆盖，最后一步会检查同名文件是否匹配。早期对照 E1–E4 的安装方式见权重包内说明。
+权重和实验记录单独随课程提交包提供。将 `01_代码与README`、`02_模型权重` 和 `04_实验结果与可视化` 放在同一层。以下命令在全新代码目录下运行，复核时保留原始模型目录结构。已存在的文件不会被覆盖，最后一步会检查同名文件是否匹配。早期对照 E1–E4 的安装方式见权重包内说明。
 
 ```bash
 cp -Rn ../02_模型权重/outputs ../02_模型权重/data . &&
   grep -E '  (data|outputs)/' ../02_模型权重/SHA256SUMS | sha256sum --check --quiet -
 ```
 
-离线分析可先用随附记录，不需要启动仿真。对应的视觉训练还需要各自的图像数据。
+### 用提交记录快速复核
+
+以下命令不启动仿真。抬升判据、训练种子和执行长度从可视化目录读取 CSV。跨物体分析和教师命令检查使用上一步放好的数值文件。完整视觉训练还需另备图像。
 
 ```bash
 python experiments/lift/success_criteria/analyze.py ../04_实验结果与可视化/04_实验指标与配置/Lift/17_逐步达标标志.csv
 python experiments/lift/height_sensitivity/analyze.py data/lift/height_sensitivity/height.npz
-python -m experiments.pusht.teacher_replay check
+python experiments/lift/seed_comparison/analyze.py ../04_实验结果与可视化/01_Lift/02_示范数量/训练种子对照/异机对照_逐初态.csv
+python experiments/lift/execution_horizon/analyze.py ../04_实验结果与可视化/01_Lift/03_执行长度/补图2_六档执行长度逐回合.csv
+python -m experiments.pusht.teacher_replay check --weights
+python -m experiments.pusht.teacher_replay plan
 ```
 
 ## Lift
@@ -97,6 +109,59 @@ python scripts/pusht/tools/run_experiment.py \
 训练与开发评测分别写入 `train/result.json` 和 `development/result.json`。服务端 H=50 时可复用整个预测块，仿真客户端每次请求并执行一个动作。按[评价协议](configs/pusht/eval_protocol_v1.yaml)同时报告原生成功、持续覆盖和两者同时成功，异常布局保留在分母中。
 
 已有模型时按[双端评测协议](docs/pusht/EVAL_PROTOCOL.md#开发组与最终测试组)单独运行开发组。冻结模型、执行长度和评分方案后，才运行[布局 10–29 的最终测试](docs/pusht/RUN.md#闭环评测)。布局编号与示范编号相互独立。延时诊断与 600 步正式评测分别统计。
+
+## 小组实验运行方法
+
+各专题说明给出完整命令和输入约定。离线复核与新训练的输出要分开保存，使用新的输出目录。
+
+| 实验 | 输入、运行方式与结果 |
+|---|---|
+| [抬升判据](experiments/lift/success_criteria/README.md) | 用 L1 重跑 20 个验证初态，或按上文读取 V20 记录，分别统计任意、连续 10 步及末步达标。 |
+| [跨物体阈值](experiments/lift/height_sensitivity/README.md) | 使用 L2 的 300 轮高度记录复算 48 组判据。重新生成轨迹见[跨物体评测](docs/lift/OBJECT_GENERALIZATION.md)。 |
+| [种子与保持开关](experiments/lift/seed_comparison/README.md) | 使用 L2 与配对的方块初态。复核已有对照直接读表。另训种子 43 时用 `make_configs.py --with-seed43`，保留原数据划分。 |
+| [六档执行长度](experiments/lift/execution_horizon/README.md) | 复用种子对照的配置生成器，固定 L2 和纯 ACT，依次评测 H=1、2、3、5、7、10。 |
+| [时间集成](experiments/lift/temporal_ensemble/README.md) | G2–G4 的重训、开关对照、保留集初态和配对分析。开发集使用 `random`，冻结后用 `heldout`。 |
+| [双侧接触诊断](experiments/lift/contact_diagnostics/README.md) | 用 G3 的开发初态 1 运行两次 `--phase-diagnostics`，分析规则接管前的闭合、接触和抬升步。 |
+| [教师重放与自主推动](experiments/pusht/teacher_replay/README.md) | 使用三条教师数值示范复核命令，G5、G6 对照两个训练节点。G7–G10 保留采样与代理标签训练对照。 |
+
+### Lift 时间集成与接触诊断示例
+
+按 [Lift 分步准备](docs/lift/RUN.md#分步准备-lift)准备开发初态及环境。下面在同一初态分别关闭和开启时间集成，输出两次诊断。全开发集与保留集的批量对照、动作平滑度统计见[时间集成说明](experiments/lift/temporal_ensemble/README.md)。
+
+```bash
+out=outputs/lift/te_contact_1
+for mode in off on; do
+  flag=--no-temporal-ensemble
+  if [ "$mode" = on ]; then flag=--temporal-ensemble; fi
+  MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_act_validation.py \
+    --checkpoint outputs/lift/temporal_ensemble/50demos_seed42/checkpoint.pt \
+    --initial-states random --episode-ids 1 --policy act_hold --execution-horizon 5 \
+    --steps 100 --phase-diagnostics "$flag" --te-window 10 --te-m 0.01 --te-gripper average \
+    --output "$out/$mode" || break
+  python scripts/lift/eval/analyze_phase_diagnostics.py \
+    --input "$out/$mode" --output "$out/analysis_$mode" || break
+done
+```
+
+### Push-T 教师指令与三示范训练示例
+
+本实验使用单卡本地客户端。先按[专题说明](experiments/pusht/teacher_replay/README.md)配置同时具备 ACT 依赖的仿真环境。从 `nvidia-smi -L` 核对空闲设备，下面假设编号为 0，`GPU_UUID` 已设为对应 UUID。重放不加载 ACT。自主评测示例用随包的 G6，执行长度为 50。
+
+```bash
+unset CUDA_VISIBLE_DEVICES
+python -m experiments.pusht.teacher_replay replay --device-id 0 --gpu-uuid "${GPU_UUID:?}" --output outputs/replay_05
+python -m experiments.pusht.teacher_replay eval --device-id 0 --gpu-uuid "${GPU_UUID:?}" \
+  --model G6 --layout 5 --steps 1000 --horizon 50 --output outputs/act_05_1000
+```
+
+另行训练需要三路 RGB 原始 HDF5，数值示范包仅能复核指令。完成教师重放核验并备好原始数据后，在策略环境执行下列命令。评测新权重时给上面的 `eval` 命令追加 `--root outputs/teacher_new --retrained`，并更换输出目录。
+
+```bash
+PYTHONHASHSEED=0 python -m experiments.pusht.teacher_replay train --model G6 \
+  --data data/pusht/teacher_replay/stage03i --output outputs/teacher_new
+```
+
+G7–G10 的历史固定场景闭环与中间节点筛选未迁移。原主线的[固定布局 92](experiments/pusht/fixed_layout92_act_v1/README.md)、[混合控制](docs/pusht/DIVERSE_TRAINING_AND_INFERENCE.md)及[姿态先验消融](experiments/README.md)各有独立入口和数据条件。
 
 ## 自动化测试
 

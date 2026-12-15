@@ -4,6 +4,7 @@ from argparse import Namespace
 from collections import deque
 import json
 import os
+from pathlib import Path
 import pickle
 import random
 import sys
@@ -57,8 +58,7 @@ def train_model(args):
     episodes, order, models = prepare(args.model, data)
     stats = compute_norm_stats(episodes, episodes)
     dataset = PushTACTDataset(data, episodes, episodes, stats, horizon=50)
-    if not (torch.hub.get_dir() and
-            (ROOT / torch.hub.get_dir() / "checkpoints/resnet18-f37072fd.pth").is_file()):
+    if not (Path(torch.hub.get_dir()) / "checkpoints/resnet18-f37072fd.pth").is_file():
         raise FileNotFoundError("请先按仓库说明准备 ResNet18 缓存")
     from detr.act_policy import ACTPolicy
 

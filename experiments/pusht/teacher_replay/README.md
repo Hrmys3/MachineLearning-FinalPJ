@@ -17,7 +17,7 @@ python -m experiments.pusht.teacher_replay plan
 
 ## 重放与闭环
 
-先按仓库 Push-T 说明准备 RoboDojo、XPolicyLab、布局及对象资产、Vulkan、ffmpeg 和 Isaac Sim。原实验为 Linux、策略 Python 3.12、PyTorch 2.8.0+cu128、仿真 Python 3.11、Isaac Sim 5.1。此处闭环把策略接到原生客户端本地接口，同一仿真 Python 需要 ACT 的依赖和 ResNet18 缓存。仅加载可信的提交权重或本人新训练的模型。GPU_UUID 取 nvidia-smi -L 中与 device-id 对应的空闲设备 UUID。输出目录必须尚不存在。
+先按 [Push-T 环境说明](../../../env/pusht/README.md) 准备 RoboDojo、XPolicyLab、布局及对象资产、Vulkan、vulkaninfo、ffmpeg 和 Isaac Sim。原实验为 Linux、策略 Python 3.12、PyTorch 2.8.0+cu128、仿真 Python 3.11、Isaac Sim 5.1。此处闭环把策略接到原生客户端本地接口，用一张空闲 GPU。同一仿真 Python 需能导入 torch、torchvision、cv2、IPython 和 yaml，并准备 ResNet18 缓存。仅加载可信的提交权重或本人新训练的模型。GPU_UUID 取 nvidia-smi -L 中与 device-id 对应的空闲设备 UUID。输出目录必须尚不存在。
 
 ~~~bash
 unset CUDA_VISIBLE_DEVICES
@@ -40,3 +40,21 @@ PYTHONHASHSEED=0 python -m experiments.pusht.teacher_replay train --model G6 --d
 训练用三路 RGB 和动作前状态，块长 50，batch 8，种子 0。每个起点均匀无放回抽样，填充位置不计 L1，KL 系数 10。一次训练保存 G5、G6、采样次序及训练日志。没有监督验证示范，最近 200 次平均训练 L1 仅作记录。评测新节点时在 eval 命令中增加 --root outputs/teacher_new --retrained。
 
 个人对照沿用 train 入口，替换模型、输入和输出目录。G7/G8 使用固定布局 92 的 373 步成功示范 episode_0000000.hdf5，batch 1，零潜变量。G8 每四次更新随机选一次强化前十帧。G9/G10 使用官方轨迹，训练编号 3、4、71、44、20、82、8、89，保留 56、66、80 作验证，标签为实测下一状态代理。G10 关闭 KL 并置零潜变量。这些入口保留训练对照，未包含原固定场景闭环和中间节点筛选。
+
+### 复跑四组训练对照
+
+先按[固定布局说明](../fixed_layout92_act_v1/README.md)准备 373 步示范，将它放在 `data/pusht/teacher_replay/stage03f/episode_0000000.hdf5`。将[官方示范](../../../docs/pusht/DATA_AND_ACT.md)按上述编号放在 `data/pusht/teacher_replay/stage03g/`。以下每个模型只运行一次，目录应为空缺状态。
+
+~~~bash
+for model in G7 G8 G9 G10; do
+  case "$model" in
+    G7|G8) stage=stage03f ;;
+    G9|G10) stage=stage03g ;;
+  esac
+  PYTHONHASHSEED=0 python -m experiments.pusht.teacher_replay train \
+    --model "$model" --data "data/pusht/teacher_replay/$stage" \
+    --output "outputs/pusht/teacher_retrain_$model" || break
+done
+~~~
+
+G9、G10 可以用上文的 `eval` 入口在列出的六个开发布局上执行诊断。使用重训的 G9 时，将参数改为 `--model G9 --root outputs/pusht/teacher_retrain_G9 --retrained` 并另设输出目录。G7、G8 只提供训练和文件校验。

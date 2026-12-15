@@ -4,7 +4,7 @@
 
 ## 权重与训练
 
-从仓库根目录运行，先按根 README 准备 Lift 数据和环境。将 `02_模型权重/outputs` 合并到仓库的 `outputs`，保留目录结构。三份权重在 `outputs/lift/temporal_ensemble/<子目录>/checkpoint.pt`。各组均独立训练 2000 次更新，直接使用各自权重中的归一化统计量。时间集成只影响推理，无额外权重。
+从仓库根目录运行，先按[运行说明](../../../docs/lift/RUN.md#分步准备-lift)准备 Lift 数据和环境。将 `02_模型权重/outputs` 合并到仓库的 `outputs`，保留目录结构。三份权重在 `outputs/lift/temporal_ensemble/<子目录>/checkpoint.pt`。各组均独立训练 2000 次更新，直接使用各自权重中的归一化统计量。时间集成只影响推理，无额外权重。
 
 | 编号 | 子目录 | 策略 | 初态 |
 | --- | --- | --- | --- |
@@ -12,7 +12,22 @@
 | G3 | 50demos_seed42 | act、act_hold | random、heldout |
 | G4 | 50demos_seed43 | act_hold | random |
 
-如需另训，使用 `python scripts/lift/train/train_act_lift.py --budget 50 --output outputs/lift/retrain_50_s42`。G2 改为 20 和新目录。G4 复制 `configs/lift/default.yaml`，将 `train.seed` 改为 43，用 `--config` 传入并另指定新目录。保持首层输出和原数据划分。复核原结果用表内对应权重。
+复核原结果时使用表内权重。可选重训沿用首层输出、原数据划分和 ImageNet 初始化。训练需要 50 条训练示范和 20 条验证示范的缓存。每条命令使用独立的新输出目录，G4 用复制的配置调整训练种子，数据划分种子保持 42。
+
+```bash
+ACT_PRETRAINED=1 python scripts/lift/train/train_act_lift.py --budget 20 --output outputs/lift/retrain_20_s42
+ACT_PRETRAINED=1 python scripts/lift/train/train_act_lift.py --budget 50 --output outputs/lift/retrain_50_s42
+python - <<'PY'
+from pathlib import Path
+import yaml
+
+config = yaml.safe_load(Path("configs/lift/default.yaml").read_text())
+config["train"]["seed"] = 43
+with Path("outputs/lift/retrain_s43.yaml").open("x") as stream:
+    yaml.safe_dump(config, stream, sort_keys=False)
+PY
+ACT_PRETRAINED=1 python scripts/lift/train/train_act_lift.py --budget 50 --config outputs/lift/retrain_s43.yaml --output outputs/lift/retrain_50_s43
+```
 
 ## 开关对照
 
