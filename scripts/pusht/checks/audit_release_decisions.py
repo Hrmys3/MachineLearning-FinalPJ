@@ -1,4 +1,5 @@
 """Recount the 20 published paths and replay planning decisions on their logged inputs (CPU)."""
+import argparse
 import json
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -119,10 +120,23 @@ def run(layout, path, bank):
 
 
 def main():
-    carried = set(read(NEW/"summary.json")["carried_forward"])
-    bank = np.load(BANK)["push_bank"]
-    runs = [run(row["layout"], Path(row["source"]) if row["layout"] in carried else NEW/f"layout_{row['layout']}", bank)
-            for row in read(OLD)["rows"]]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--previous", type=Path, default=OLD, help="1,000 步诊断汇总 JSON")
+    parser.add_argument("--extended", type=Path, default=NEW, help="1,500 步诊断目录")
+    parser.add_argument("--bank", type=Path, default=BANK, help="对应控制器的 head.npz")
+    args = parser.parse_args()
+    summary = args.extended / "summary.json"
+    for path in (args.previous, summary, args.bank):
+        if not path.is_file():
+            parser.error(f"缺少决策审计输入 {path}")
+    carried = set(read(summary)["carried_forward"])
+    with np.load(args.bank) as data:
+        bank = data["push_bank"]
+    runs = []
+    for row in read(args.previous)["rows"]:
+        layout = row["layout"]
+        source = Path(row["source"]) if layout in carried else args.extended / f"layout_{layout}"
+        runs.append(run(layout, source, bank))
     assert len(runs) == len({r["layout"] for r in runs}) == 20
     assert {r["layout"] for r in runs} == set(range(10)) | set(range(30,40))
     print("sustained",sum(r["hold"] is not None for r in runs),"native",sum(r["native"] is not None for r in runs))

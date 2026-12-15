@@ -8,6 +8,33 @@ from pathlib import Path
 import numpy as np
 
 
+def require_diagnostics(episode: Path) -> None:
+    """缺少诊断文件时停止，避免把未采集的轮次误计为零。"""
+    for name in ("result.json", "steps.csv", "predictions.jsonl", "physical_states.jsonl"):
+        path = episode / name
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"诊断文件缺失或为空 {path}，请确认评测启用了 --phase-diagnostics")
+
+
+def planned_episodes(roots):
+    episodes = []
+    seen = set()
+    for root in roots:
+        ids = json.loads((root / "config.json").read_text())["episode_ids"]
+        if not ids:
+            raise ValueError(f"诊断计划没有初态编号 {root}")
+        for episode_id in sorted(ids):
+            if episode_id in seen:
+                raise ValueError(f"输入中包含重复初态编号 {episode_id}")
+            episode = root / f"episode_{episode_id:04d}"
+            require_diagnostics(episode)
+            if json.loads((episode / "result.json").read_text())["episode_id"] != episode_id:
+                raise ValueError(f"诊断结果初态编号不符 {episode}")
+            seen.add(episode_id)
+            episodes.append(episode)
+    return episodes
+
+
 def summarize_episode(path, figures=None):
     predictions = [json.loads(line) for line in (path / "predictions.jsonl").read_text().splitlines()]
     states = [json.loads(line) for line in (path / "physical_states.jsonl").read_text().splitlines()]
@@ -154,32 +181,23 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--reference", type=Path, help="可选历史结果目录；逐字段核对CSV与result，不改原文件")
     args = parser.parse_args()
+    episodes = planned_episodes(args.input)
     args.output.mkdir(parents=True, exist_ok=False)
     records = []
-    seen = set()
     verified = []
-    for root in args.input:
-        meta = json.loads((root / "config.json").read_text())
-        for episode_id in meta["episode_ids"]:
-            if not (root / f"episode_{episode_id:04d}" / "result.json").exists():
-                raise ValueError(f"计划诊断轮次未完成: {episode_id}")
-        for ep in sorted(root.glob("episode_*")):
-            if (ep / "predictions.jsonl").exists():
-                if ep.name in seen:
-                    raise ValueError("输入中包含重复初态编号")
-                seen.add(ep.name)
-                records.append(summarize_episode(ep, args.output))
-                if args.reference:
-                    reference = args.reference / ep.name
-                    with (ep / "steps.csv").open() as f:
-                        actual = list(csv.DictReader(f))
-                    with (reference / "steps.csv").open() as f:
-                        expected = list(csv.DictReader(f))
-                    if actual != expected or json.loads((ep / "result.json").read_text()) != json.loads(
-                        (reference / "result.json").read_text()
-                    ):
-                        raise ValueError(f"与参考轨迹或结果不一致: {ep.name}")
-                    verified.append(ep.name)
+    for ep in episodes:
+        records.append(summarize_episode(ep, args.output))
+        if args.reference:
+            reference = args.reference / ep.name
+            with (ep / "steps.csv").open() as f:
+                actual = list(csv.DictReader(f))
+            with (reference / "steps.csv").open() as f:
+                expected = list(csv.DictReader(f))
+            if actual != expected or json.loads((ep / "result.json").read_text()) != json.loads(
+                (reference / "result.json").read_text()
+            ):
+                raise ValueError(f"与参考轨迹或结果不一致: {ep.name}")
+            verified.append(ep.name)
     (args.output / "summary.json").write_text(
         json.dumps(
             {

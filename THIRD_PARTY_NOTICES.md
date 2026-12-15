@@ -4,9 +4,14 @@
 
 Adapted from https://github.com/tonyzhaozh/act at commit
 `742c753c0d4a5d87076c8f69e5628c79a8cc5488`.
-The adapted copy is under `third_party/lift/act_lift/`. Retain its MIT license and
-the DETR license at `third_party/lift/act_lift/detr/LICENSE`.
-Local changes include 9D state / 7D action projections and torchvision weights API.
+The Lift distribution contains the model code used by the Panda task, the
+[ACT license](third_party/lift/act_lift/LICENSE), the
+[DETR license](third_party/lift/act_lift/detr/LICENSE) and the upstream
+[DETR attribution](third_party/lift/act_lift/detr/README.md). The upstream
+bimanual simulation assets, task scripts and example environment are omitted.
+The [adapter](scripts/lift/tools/adapt_act.py) changes `detr/models/detr_vae.py`
+for 9D states, 7D actions and first/last decoder layer selection, and
+`detr/models/backbone.py` for optional torchvision weight initialization.
 
 ## Demonstration data
 

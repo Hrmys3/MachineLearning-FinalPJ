@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
-from mlpj.lift.eval.analyze_phase_diagnostics import summarize_episode
+from mlpj.lift.eval.analyze_phase_diagnostics import require_diagnostics, summarize_episode
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT/'outputs/lift/object_types_dev100_v1'
 OUT = ROOT/'outputs/lift/object_types_failure_analysis_v1'
+KINDS = ("box", "cylinder", "sphere")
 
 
 def runs(mask):
@@ -42,9 +43,13 @@ def analyze(ep, figures=None):
 
 def sheet(ep, dest):
     # GIF durations, rather than frame indices, map control steps to video time.
-    im=Image.open(ep/'rollout.gif'); frames=[]; times=[]; elapsed=0
-    for i in range(im.n_frames):
-        im.seek(i); times.append(elapsed); frames.append(im.convert('RGB')); elapsed+=im.info.get('duration',50)
+    frames, times, elapsed = [], [], 0
+    with Image.open(ep / "rollout.gif") as im:
+        for i in range(im.n_frames):
+            im.seek(i)
+            times.append(elapsed)
+            frames.append(im.convert("RGB"))
+            elapsed += im.info.get("duration", 50)
     canvas=Image.new('RGB',(5*320,2*262),'white'); draw=ImageDraw.Draw(canvas)
     for j,step in enumerate((20,30,35,40,45,50,55,60,80,100)):
         idx=max(0,min(len(frames)-1,int(np.searchsorted(times,step*50,side='right')-1)))
@@ -53,32 +58,69 @@ def sheet(ep, dest):
     canvas.save(dest)
 
 
+def paired_episodes(source):
+    """核对三类完整开发集，先验证失败轮次及其配对样本的输入。"""
+    records = {}
+    failed_ids = set()
+    ids = list(range(100))
+    for kind in KINDS:
+        root = source / kind
+        config = json.loads((root / "config.json").read_text())
+        metrics = json.loads((root / "metrics.json").read_text())
+        if (config["episode_ids"] != ids or metrics["n"] != len(ids)
+                or metrics["completed"] != len(ids) or metrics["process_failures"]):
+            raise ValueError(f"{kind} 需要完整评测编号 0–99 的结果")
+        successes = 0
+        for i in ids:
+            ep = root / f"episode_{i:04d}"
+            result = json.loads((ep / "result.json").read_text())
+            if (result["episode_id"] != i or result["object_variant"]["kind"] != kind
+                    or result["steps"] != 100 or type(result["success_any"]) is not bool):
+                raise ValueError(f"轮次编号、物体、步数或成功标记不符 {ep}")
+            success = result["success_any"]
+            records[kind, i] = ep, success
+            successes += success
+            if not success:
+                failed_ids.add(i)
+        if successes != metrics["counts"]["success_any"]:
+            raise ValueError(f"{kind} 逐轮结果与汇总不一致")
+    pairs = []
+    for (kind, i), (ep, success) in records.items():
+        if i in failed_ids:
+            require_diagnostics(ep)
+            if not success and not (ep / "rollout.gif").is_file():
+                raise FileNotFoundError(ep / "rollout.gif")
+            pairs.append((kind, ep, success))
+    return pairs
+
+
 def main():
-    global OUT
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUT, help="New analysis output directory; never overwrite existing output")
+    parser.add_argument("--input", type=Path, default=SOURCE, help="三类物体各 100 轮的评测根目录")
+    parser.add_argument("--output", type=Path, default=OUT, help="新分析目录，拒绝覆盖")
     args = parser.parse_args()
-    OUT = args.output
-    OUT.mkdir(parents=True, exist_ok=False)
-    failures=[]; ids=set()
-    for kind in ('box','cylinder','sphere'):
-        fig=OUT/kind;fig.mkdir()
-        for ep in sorted((SOURCE/kind).glob('episode_*')):
-            result=json.loads((ep/'result.json').read_text())
-            if not result['success_any']:
-                d=analyze(ep,fig);d['object_type']=kind;failures.append(d);ids.add(d['episode_id'])
-                sheet(ep,fig/(ep.name+'_frames.jpg'))
-    controls=[]
-    for kind in ('box','cylinder','sphere'):
-        for i in sorted(ids):
-            ep=SOURCE/kind/f'episode_{i:04d}'
-            if json.loads((ep/'result.json').read_text())['success_any']:
-                d=analyze(ep);d['object_type']=kind;controls.append(d)
-    payload=dict(source=str(SOURCE.relative_to(ROOT)),failures=failures,paired_successes=controls,
+    source = args.input.resolve()
+    output = args.output
+    if output.exists():
+        parser.error(f"输出目录已存在 {output}")
+    try:
+        pairs = paired_episodes(source)
+    except (OSError, ValueError, KeyError) as error:
+        parser.error(f"无法核对完整的配对结果 {error}")
+    output.mkdir(parents=True, exist_ok=False)
+    for kind in KINDS:
+        (output / kind).mkdir()
+    failures, controls = [], []
+    for kind, ep, success in pairs:
+        if success:
+            controls.append(dict(analyze(ep), object_type=kind))
+        else:
+            failures.append(dict(analyze(ep, output / kind), object_type=kind))
+            sheet(ep, output / kind / f"{ep.name}_frames.jpg")
+    source_label = source.relative_to(ROOT) if source.is_relative_to(ROOT) else source
+    payload=dict(source=str(source_label),failures=failures,paired_successes=controls,
         note='All any-lift failures; contacts at control boundaries only. Positive gripper means close; gap is joint separation proxy.')
-    (OUT/'summary.json').write_text(json.dumps(payload,indent=2)+'\n')
-    # Keep all generated output in the requested directory. The tracked summary
-    # is an explicitly retained copy of the original analysis, not auto-overwritten.
+    (output/'summary.json').write_text(json.dumps(payload,indent=2)+'\n')
     for d in failures+controls:
         print(d['object_type'],d['episode_id'],'OK' if d['success_any'] else 'FAIL', 'close',d['positive_runs'],'up',d['upward_runs'],'pads',d['pad_left_runs'],d['pad_right_runs'],'both',d['both_pad_runs'],'table',d['any_table_runs'],'xyshift',round(d['max_object_xy_shift_mm'],2),'min/finalgap',round(d['min_gap_mm'],2),round(d['final_gap_mm'],2),'future',d['blocks_closing_only_beyond_H'],'peak',round(d['peak_z'],6))
 

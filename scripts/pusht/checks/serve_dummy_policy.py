@@ -11,7 +11,6 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "third_party/pusht/RoboDojo/XPolicyLab"))
 
 import numpy as np
-from client_server.ws.model_server import PolicyServer, PolicyServerConfig
 
 
 class DummyPolicy:
@@ -54,6 +53,8 @@ class DummyPolicy:
 
 
 async def main(args):
+    from client_server.ws.model_server import PolicyServer, PolicyServerConfig
+
     policy = DummyPolicy()
     server = PolicyServer(policy, PolicyServerConfig(host="127.0.0.1", port=0))
     await server.start()

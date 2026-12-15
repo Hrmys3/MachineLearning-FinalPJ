@@ -86,7 +86,13 @@ python scripts/lift/data/prepare_random_lift_states.py --config configs/lift/def
 
 ## ACT 源码
 
-适配版本 `third_party/lift/act_lift/` 已随仓库提供，上游提交为 `742c753c0d4a5d87076c8f69e5628c79a8cc5488`。正常训练和评测直接使用它。仅维护适配代码时才需要可选的上游副本和 `scripts/lift/tools/adapt_act.py`，该工具拒绝覆盖已有适配目录。保留第三方许可证和来源说明。
+适配版本 `third_party/lift/act_lift/` 已随仓库提供，包含 Panda 任务使用的模型文件、许可证和上游说明。训练和评测直接使用它。[来源说明](../../THIRD_PARTY_NOTICES.md#act)列出修改范围。
+
+仅复核适配过程时，需要将 [ACT 上游](https://github.com/tonyzhaozh/act) 的 `742c753c0d4a5d87076c8f69e5628c79a8cc5488` 检出到 `third_party/lift/act/`。下方命令另建副本，拒绝覆盖已有目录。训练仍读取仓库提供的版本。
+
+```bash
+python scripts/lift/tools/adapt_act.py --output outputs/lift/checks/act_lift_new
+```
 
 ## 分步训练 Lift
 
@@ -204,6 +210,16 @@ python tests/lift/test_project_config.py
 
 批量 `metrics.json` 的 `lift_latency` 汇总抬升所需控制步数：`first_success_step` 是首次原生高度达标，`first_lift_step` 是首次连续确认抬升的回溯起点，`first_lift_confirmation_step` 是确认完成步。各项报告已观测轮数、未观测或未完成轮数、均值/中位数/最小/最大步数及均值/中位秒数（20Hz下步数除20）。无观测时统计为null。均值只针对达到对应条件的轮次，必须连同成功率解读，不能将其当全部初态的平均完成时间。逐轮字段已存在，新增汇总仅适用于新评测。旧结果可离线复算，不必重跑或改写原文件。
 
+### 单个示范初态调试
+
+完成[完整运行](#完整运行-lift)后，可用下方命令检查纯 ACT 的动作与画面。调试入口固定选取 `splits.json` 中第一个验证示范的初态，执行长度为 5，共 200 步，保存 `rollout.gif` 和 `result.json`。该协议与 100 步随机开发集评测分开使用。
+
+```bash
+MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/eval_act_debug.py \
+  --config outputs/lift/ph50_h2_new/train/parameters.yaml \
+  --checkpoint outputs/lift/ph50_h2_new/train/checkpoint.pt --output outputs/lift/debug_new
+```
+
 ## 性能测量与加速
 
 速度选项也在 `configs/lift/default.yaml`：训练支持内存缓存、DataLoader预取、固定页内存、异步传输、混合精度。评测支持有限轮次模型复用、多worker、inference_mode和视频保存开关。当前默认使用FP32及完整视频。worker数、模型复用与inference_mode以YAML为准，计时单独输出为 `performance.json`，不修改成功指标。编译为实验选项，效果需要另测。
@@ -270,7 +286,7 @@ python scripts/lift/eval/analyze_phase_diagnostics.py \
   --output outputs/lift/phase_diagnostics50_h2_new_analysis
 ```
 
-分析生成预测夹爪热图、闭合偏移与物理时序图及 `summary.json`，并核对记录动作与实际执行动作一致。可选 `--reference` 逐字段检查与历史CSV及result的一致性，不传则只分析当前记录。按失败现象选择的子集用于诊断，不能据其计算总体成功率。诊断开销也不能作为推理速度结论。
+分析会先核对计划中的每轮结果、动作和物理记录。若缺少诊断文件，请检查评测时是否启用了 `--phase-diagnostics`，需要重跑时使用新目录。分析生成预测夹爪热图、闭合偏移与物理时序图及 `summary.json`，并核对记录动作与实际执行动作一致。可选 `--reference` 逐字段检查与历史 CSV 及结果的一致性，不传则只分析当前记录。按失败现象选择的子集用于诊断，不能据其计算总体成功率。诊断开销也不能作为推理速度结论。
 
 ## 50 条示范与 H=2 的历史诊断
 

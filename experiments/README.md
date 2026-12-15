@@ -7,7 +7,7 @@
 | 研究问题 | 入口与输入 |
 |---|---|
 | 改变每次执行长度 H 有何影响 | [配对分析](lift/h_compare_v1/analyze.py)读取同一组初态上 H=1、2、5 的逐步记录、配置和汇总。检查点、初态和其他参数应一致。 |
-| 哪些物体和初态没有达到抬升条件 | [跨物体失败分析](lift/object_types_failure_analysis_v1/analyze.py)读取 `outputs/lift/object_types_dev100_v1/` 中方块、圆柱、球的配对记录。需要逐步状态、预测块与诊断图像。先核对[生成条件](../docs/lift/OBJECT_GENERALIZATION.md)，再指定新分析目录。 |
+| 哪些物体和初态没有达到抬升条件 | [跨物体失败分析](lift/object_types_failure_analysis_v1/analyze.py)用 `--input` 指定方块、圆柱、球的配对记录目录，默认读取历史路径 `outputs/lift/object_types_dev100_v1/`。需要逐步状态、预测块与失败轮次的 GIF。详见[生成条件和运行示例](../docs/lift/OBJECT_GENERALIZATION.md#运行入口)。 |
 
 两项分析都依赖已有评测输入。新运行可以先在[阶段转换诊断](../docs/lift/RUN.md#阶段转换诊断)中了解日志字段和动作时序。评测初态编号与源示范编号分开管理。
 
@@ -24,3 +24,10 @@
 fixed92 从官方示范 92 重建初态，使用独立录制的专家轨迹。官方布局 0、训练示范 0、重建后本地示范 0 分属不同编号系统。标准开发评测只用布局 0–9，最终测试使用 10–29。首推、撤回、回位和延长至 1,000 或 1,500 步的诊断均需单独解释。
 
 配对运行器核对冻结计划、源码、模型和布局的 SHA256。冻结计划中的 `outputs/pusht/checks/diverse_final20_1500_v1/parameters.yaml` 指向原实验机清单，仓库保留[诊断输入信息](../configs/pusht/diverse_diagnostic_inputs.json)。缺少原始清单时无法复核历史绑定。更换输入需要另建实验记录。
+
+### 四个使用固定输入或位置参数的历史程序
+
+以下程序没有 `--help` 接口。复核前先确认数据、环境、固定输出位置和实验计划。
+
+- [首推实验](pusht/first_push_v1/run.py)的第一个位置参数是空闲 GPU 的 UUID。它读取双端环境变量和诊断输入清单，使用布局 5，写入 `outputs/pusht/eval/local_first_push_v1`。[本地评分](pusht/first_push_v1/score_local.py)的第一个位置参数是对应实验目录。
+- [右腕投影](pusht/home_recovery_v1/right_wrist_projection.py)直接读取布局 36 和 39 的既有记录、官方示范 0 及多布局模型 `head.npz`。[漏检表](pusht/home_recovery_v1/miss_table.py)在加载时即读取 `outputs/pusht/checks/` 下回位筛查、右腕和视角分析的汇总表，以及对应客户端逐步结果。两者均依赖原实验目录结构。

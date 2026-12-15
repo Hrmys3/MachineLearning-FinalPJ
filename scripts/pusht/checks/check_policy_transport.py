@@ -10,9 +10,6 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "third_party/pusht/RoboDojo/XPolicyLab"))
 
 import numpy as np
-from client_server.ws.model_client import WsModelClient
-from client_server.ws.model_server import PolicyServer, PolicyServerConfig
-from XPolicyLab.utils.process_data import pack_robot_state, unpack_robot_state
 
 
 class DummyPolicy:
@@ -38,6 +35,10 @@ class DummyPolicy:
 
 
 async def run():
+    from client_server.ws.model_client import WsModelClient
+    from client_server.ws.model_server import PolicyServer, PolicyServerConfig
+    from XPolicyLab.utils.process_data import pack_robot_state, unpack_robot_state
+
     policy = DummyPolicy()
     server = PolicyServer(policy, PolicyServerConfig(host="127.0.0.1", port=0))
     await server.start()

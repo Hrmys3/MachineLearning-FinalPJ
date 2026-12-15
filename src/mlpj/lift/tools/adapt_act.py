@@ -1,19 +1,45 @@
 """从上游 ACT 创建 Lift 适配副本，拒绝覆盖已有目录。"""
 
+import argparse
 import shutil
 from pathlib import Path
 
 from mlpj.common.paths import PROJECT_ROOT
 
 
+# ACT 的模型入口会从 detr/models 和 detr/util 导入这些文件。
+MODEL_FILES = (
+    "LICENSE",
+    "detr/LICENSE",
+    "detr/README.md",
+    "detr/main.py",
+    "detr/models/__init__.py",
+    "detr/models/backbone.py",
+    "detr/models/detr_vae.py",
+    "detr/models/position_encoding.py",
+    "detr/models/transformer.py",
+    "detr/util/__init__.py",
+    "detr/util/misc.py",
+)
+
+
 def main():
-    source = PROJECT_ROOT / Path("third_party/lift/act")
-    target = PROJECT_ROOT / Path("third_party/lift/act_lift")
-
-    if target.exists():
-        raise SystemExit("third_party/lift/act_lift 已存在，停止以避免覆盖，请先检查。")
-
-    shutil.copytree(source, target, ignore=shutil.ignore_patterns(".git"))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path("third_party/lift/act_lift"),
+                        help="新适配目录，默认使用随仓库提供的模型路径")
+    args = parser.parse_args()
+    source = PROJECT_ROOT / "third_party/lift/act"
+    target = PROJECT_ROOT / args.output
+    if target.exists() or target.is_symlink():
+        raise SystemExit(f"{args.output} 已存在，停止以避免覆盖，请先检查。")
+    for name in MODEL_FILES:
+        if not (source / name).is_file():
+            parser.error(f"缺少上游文件 {source / name}，普通训练无需运行适配工具")
+    target.mkdir(parents=True, exist_ok=False)
+    for name in MODEL_FILES:
+        dest = target / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source / name, dest)
 
     path = target / "detr/models/detr_vae.py"
     text = path.read_text()

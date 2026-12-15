@@ -199,6 +199,18 @@ python -m json.tool outputs/pusht/act20_final_new/result.json
 
 持续覆盖要求连续 10 个动作后覆盖率均至少为 80%，且物体相对初始高度的抬升均不超过 10 mm。分别报告原生成功、持续覆盖和两者同时成功。原生提前结束造成的观察窗口不足需单列。
 
+## 可选诊断
+
+以下入口用于复核数据、模型或已有的实验记录。诊断结果与正式闭环指标分开报告。
+
+| 入口 | 用途和必要输入 |
+|---|---|
+| `scripts/pusht/checks/replay_demo_layout0.py` | 用 `--data-dir` 和 `--episode` 选择 train50 内的一条示范。加 `--check-only` 可离线检查动作读取。实际在布局 0 回放还要准备仿真环境、`--gpu-uuid` 和 `--output`。 |
+| `scripts/pusht/checks/audit_act_dense.py` | 用 `--runs` 指定已有训练目录，在 valid20 上密集检查固定权重，需要验证示范和新 `--output`。使用 CUDA 时提供 `--gpu-uuid`。 |
+| `scripts/pusht/checks/audit_act_latent.py` | 用 `--run-dir` 指定训练目录，检查模型在训练示范上对隐变量的使用。需要 `--gpu-uuid` 和新 `--output`。 |
+| `scripts/pusht/checks/audit_contact_windows.py` | 离线核对接触窗口。用 `--data`、`--cache`、`--model-dir` 指定官方示范、窗口缓存和含 `report.json`、`head.npz` 的模型目录。用 `--expert-run` 或 `PUSHT_FIXED92_EXPERT_RUN` 指定含 `replay/step_events.jsonl` 的专家运行目录。 |
+| `scripts/pusht/checks/audit_release_decisions.py` | 离线复核多布局决策。用 `--previous` 指定 1,000 步汇总 JSON，`--extended` 指定 1,500 步结果目录，`--bank` 指定配套的 `head.npz`。原始逐步日志需要另备。 |
+
 ## 其他实验协议
 
 - [固定布局 92](../../experiments/pusht/fixed_layout92_act_v1/README.md) 使用单示范权重。入口默认定位仓库子模块。历史训练需要原始 373 帧示范，部分融合实验还依赖历史离线报告和预测缓存。

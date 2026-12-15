@@ -1,6 +1,6 @@
 # 单物体跨类型零样本开发评测
 
-每轮只放1个物体，在方块、圆柱、球三种固定primitive之间切换。使用现有50条模型和H2，不新增训练、不修改解码器。对照是本轮重新评测的方块，不直接将历史98%当作同配置对照。
+每轮只放 1 个物体，分别评测方块、圆柱和球。使用同一个 50 条示范训练的模型，执行长度 H=2，保持解码器配置不变。以本轮重新评测的方块为对照。
 
 ## 控制变量与边界
 
@@ -10,7 +10,6 @@
 - 球和圆柱的惯性、接触、投影面积与纹理映射自然不同。匹配质量和摩擦不代表隔离了视觉与动力学影响，也不代表对所有大小/质量/材质泛化。
 - 沿用旧环境中的cube角色名、body/joint/geom名称以兼容传感器、规则和诊断；真实物体形状由XML决定，并非同一方块换名称。单自由体拓扑不变，完整状态仍32维。
 - 每类100轮，每轮100步、20Hz、ACT+保持、FP32、inference_mode开启、保存GIF和phase诊断。三类统一torch_threads=1，每类2worker/每worker10轮，三批并发最多6worker；这是新的共同数值/调度设置，耗时不与历史批次混作优化收益。
-- cube0烟测相对旧H2有小幅动作/轨迹差异（例如最大夹爪命令差约0.0508、末端z差约0.000672m），不称逐位复现；正式比较使用本轮方块控制组。另用归档0号t0的相同原始观测做CPU预处理核对：1线程与历史模型输入最大差7.1526e-7，2线程重算与该输入相同；不据此推断完整历史线程环境或唯一差异成因。之前数据流诊断的同设置精确回归仍是历史证据。
 
 ## 双评价协议
 
@@ -55,16 +54,22 @@ MUJOCO_GL=glfw ACT_PRETRAINED=0 python scripts/lift/eval/run_object_lift_validat
 
 显式传入 `--checkpoint` 时读取自训权重并检查 50 条示范记录，统一使用 H=2、100 步、`act_hold`、连续确认 10 步和首次保持 2 秒。`--smoke` 只评测每类 0 号。三个批次并发，显存不足时可在新配置副本中降低 `eval.num_workers`。不同配置和模型要独立报告。生成器与评测均拒绝覆盖已有目录。
 
-省略 `--checkpoint` 时进入历史复核模式，需要原 H=2 冻结配置以及 SHA256 为 `b990a45c2b664f6686e70af5e9ac80248f67b792fc05e589ae86f3f24b351fe8` 的原模型。下面的历史成绩只适用于原实验。
+省略 `--checkpoint` 时进入历史复核模式，需要原 H=2 冻结配置以及 SHA256 为 `b990a45c2b664f6686e70af5e9ac80248f67b792fc05e589ae86f3f24b351fe8` 的原模型。
 
 根目录有box/cylinder/sphere各自参数YAML、日志、子实验，以及protocol.json和结束后summary.json。子实验保留100轮result/CSV/diagnostics/GIF和5份总览，metrics.json包含原生与geometric两套汇总。异常保留日志和已完成结果，未完成轮次在分母内，不删失败/困难初态；计划300轮不能混成同一物体分布成功率。
 
-三类每类1轮smoke已成功抓起和保持，只验证流程，不代表泛化成功率。完整实验进展/结果以输出和对应实验报告为准。
-
-完整结果结束后可只读复核两套指标（新输出目录）：
+完整评测结束后，用新目录保存两套指标的复核结果。
 
 ```bash
 python scripts/lift/eval/analyze_object_lift_validation.py \
   --input outputs/lift/object_types_dev100_new \
   --output outputs/lift/object_types_dev100_new_analysis
+```
+
+若要分析未达到抬升条件的轮次，运行以下命令。输入需包含三类各 100 轮的完整记录、逐步动作和物理诊断，以及失败轮次的 GIF。每类仅运行一轮的 `--smoke` 输出不能用于此分析。
+
+```bash
+python experiments/lift/object_types_failure_analysis_v1/analyze.py \
+  --input outputs/lift/object_types_dev100_new \
+  --output outputs/lift/object_failures_new
 ```

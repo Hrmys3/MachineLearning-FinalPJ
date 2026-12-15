@@ -1,9 +1,11 @@
 """用零动作检查 Panda Lift 物理仿真。"""
 
+import argparse
 import numpy as np
 
 
 def main():
+    argparse.ArgumentParser(description=__doc__).parse_args()
     import robosuite as suite
     from robosuite.controllers import load_composite_controller_config
 
