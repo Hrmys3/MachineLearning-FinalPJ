@@ -92,7 +92,9 @@ def load_config(path=DEFAULT_CONFIG):
                   'precision': 'fp32', 'compile_model': False},
         'eval': {'precision': 'fp32', 'inference_mode': False, 'compile_model': False,
                  'num_workers': 1, 'episodes_per_worker': 1, 'episode_limit': None,
-                 'episode_ids': None, 'phase_diagnostics': False, 'decoder_output_layer': None},
+                 'episode_ids': None, 'phase_diagnostics': False, 'decoder_output_layer': None,
+                 'temporal_ensemble': False, 'temporal_ensemble_window': 10,
+                 'temporal_ensemble_m': 0.01, 'temporal_ensemble_gripper': 'average'},
         'video': {'save_rollout': True, 'frame_stride': 1, 'auto_make_grids': True},
     }
     for group, values in defaults.items():
@@ -109,13 +111,14 @@ def load_config(path=DEFAULT_CONFIG):
     if not isinstance(e['checkpoint'], str) or not e['checkpoint'].strip():
         raise ValueError('eval.checkpoint 须为权重路径或 null')
     validate_diagnostics(e)
+    validate_temporal_ensemble(e)
     if e['control_freq'] != 20:
         raise ValueError('当前PH动作语义只验证20Hz，禁止直接修改control_freq')
     for value in [r['count'], e['steps'], e['execution_horizon'], e['hold_trigger_steps'],
                   e['metric_confirmation_steps'], m['chunk_size'], t['updates'], t['batch_size']]:
         if not isinstance(value, int) or value <= 0:
             raise ValueError('数量与步数必须为正整数')
-    if e['initial_states'] not in ['random', 'valid'] or e['policy'] not in ['act', 'act_hold']:
+    if e['initial_states'] not in ['random', 'valid', 'heldout'] or e['policy'] not in ['act', 'act_hold']:
         raise ValueError('未知初始化或策略')
     hold_steps = round(e['metric_hold_seconds'] * e['control_freq'])
     if e['metric_hold_seconds'] <= 0 or abs(hold_steps - e['metric_hold_seconds'] * 20) > 1e-9:
@@ -159,6 +162,19 @@ def load_config(path=DEFAULT_CONFIG):
     if perf['torch_threads'] is not None and (not isinstance(perf['torch_threads'], int) or perf['torch_threads'] < 1):
         raise ValueError('torch_threads须为正整数或null')
     return config
+
+
+def validate_temporal_ensemble(settings):
+    window = settings['temporal_ensemble_window']
+    decay = settings['temporal_ensemble_m']
+    if not isinstance(settings['temporal_ensemble'], bool):
+        raise ValueError('temporal_ensemble 须为布尔值')
+    if type(window) is not int or window < 1:
+        raise ValueError('temporal_ensemble_window 须为正整数')
+    if type(decay) not in (float, int) or not math.isfinite(decay) or decay < 0:
+        raise ValueError('temporal_ensemble_m 须为非负有限数值')
+    if settings['temporal_ensemble_gripper'] not in ('average', 'latest'):
+        raise ValueError('temporal_ensemble_gripper 须为 average 或 latest')
 
 
 def validate_diagnostics(settings):

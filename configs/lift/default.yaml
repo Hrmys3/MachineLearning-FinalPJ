@@ -9,7 +9,7 @@ random_set:
   count: 100
   seed: 20261103
 eval:
-  initial_states: random  # random 或 valid（历史20个示范初态）；评测CLI：--initial-states random|valid
+  initial_states: random  # --initial-states random（开发）|valid（验证）|heldout（保留测试）
   policy: act_hold  # act 或 act_hold；评测/测速CLI：--policy act|act_hold
   steps: 100  # 评测CLI：--steps N
   execution_horizon: 5  # H，不能超过checkpoint预测长度K；评测CLI：--execution-horizon H
@@ -28,6 +28,10 @@ eval:
   num_workers: 2            # 同时运行的GPU评测worker，先比较1与2
   episodes_per_worker: 10   # >1复用模型；环境每轮重建，定期重启隔离故障
   phase_diagnostics: false  # 评测CLI：--phase-diagnostics；只记录，不改变控制
+  temporal_ensemble: false  # --temporal-ensemble 启用，仅在 ACT 控制期间融合相同步号的预测
+  temporal_ensemble_window: 10  # --te-window W，保存最近 W 个预测块
+  temporal_ensemble_m: 0.01     # --te-m M，块权重 exp(-M * 块龄)
+  temporal_ensemble_gripper: average  # --te-gripper average|latest，后者只对位姿做平均
   episode_ids: null  # 评测CLI：--episode-ids 11,56；实际初态编号，不能与episode_limit同时使用
   episode_limit: null       # 测速可取前N个固定初态，不改变冻结集本身；仅测速CLI：--episodes N（默认10，覆盖此值）
 model:

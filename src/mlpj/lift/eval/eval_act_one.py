@@ -27,6 +27,7 @@ from mlpj.lift.eval.lift_protocol import (
     record_training_settings,
 )
 from mlpj.lift.eval.rollout_video import save_rollout_gif
+from mlpj.lift.eval.temporal_ensemble import TemporalEnsembler
 from mlpj.lift.object_variants import clearance, verify_variant
 
 BASE = paths.PROJECT_ROOT / "data/lift/lift_act"
@@ -311,11 +312,13 @@ class EpisodeTrace:
             self.frames.append(Image.fromarray(image_array(obs, "agentview", self.flips)))
             self.frame_steps.append(step)
 
-    def record(self, env, obs, before, action, reward, source, step, chunk_id, offset) -> None:
+    def record(self, env, obs, before, action, reward, source, step, chunk_id, offset, contributors=None) -> None:
         success = bool(env._check_success())
         self.native.update(success)
         streak = self.native.metric.streak
         row = step_row(step, chunk_id, offset, source, action, reward, before, obs, success, streak)
+        if contributors is not None:
+            row["te_contributors"] = contributors
         if self.geometric is not None:
             bottom = clearance(env, self.object_spec)
             self.geometric.update(bottom > self.object_spec["geometric_clearance_m"])
@@ -359,6 +362,9 @@ class EpisodeTrace:
             "peak_cube_height_step": peak["step"],
             "first_negative_gripper_command_after_peak": negative_after_peak,
         }
+        settings = args.settings["eval"]
+        if settings.get("temporal_ensemble"):
+            result.update({key: value for key, value in settings.items() if key.startswith("temporal_ensemble")})
         if self.geometric is not None:
             result["object_variant"] = self.object_spec
             result["geometric_metrics"] = self.geometric.summary()
@@ -383,6 +389,8 @@ def run_rollout(args, runtime, env, obs, trace, timings, diagnostics=None):
     """每次预测 K 步，最多执行前 H 步。记录的步数从 1 开始，块内偏移从 0 开始。"""
     settings = args.settings["eval"]
     horizon = settings["execution_horizon"]
+    # 模型可以跨回合复用，预测历史只属于本回合。
+    ensemble = TemporalEnsembler.from_settings(settings)
     hold = HoldRule(args.policy, settings)
     trace.capture(0, obs)
     started = time.perf_counter()
@@ -391,15 +399,21 @@ def run_rollout(args, runtime, env, obs, trace, timings, diagnostics=None):
         with timings.stage("policy_predict_total"):
             if hold.start is None:
                 normalized, raw, chunk = runtime.predict(obs, trace.flips, settings, timings)
+                if ensemble is not None:
+                    ensemble.add(start, chunk)
                 if diagnostics is not None:
                     diagnostics.prediction(start, chunk_id, normalized, raw, chunk, horizon, remaining, obs)
 
         for offset in range(min(horizon, remaining)):
             step = start + offset + 1
-            if hold.start is None:
-                action, source = chunk[offset], "act"
-            else:
+            if hold.start is not None:
                 action, source = hold.controller.action(obs), "hold_rule"
+            elif ensemble is not None:
+                action, source = ensemble.action(step - 1), "act_te"
+                if action is None:
+                    raise ValueError(f"时间集成未覆盖第 {step} 步")
+            else:
+                action, source = chunk[offset], "act"
 
             before = (obs["robot0_eef_pos"].copy(), obs["cube_pos"].copy(), obs["robot0_gripper_qpos"].copy())
             if diagnostics is not None:
@@ -408,7 +422,10 @@ def run_rollout(args, runtime, env, obs, trace, timings, diagnostics=None):
                 obs, reward, _, _ = env.step(action)
             if diagnostics is not None:
                 diagnostics.step(step, source, action, snapshot, diagnostics.snapshot(obs))
-            trace.record(env, obs, before, action, reward, source, step, chunk_id, offset)
+            contributors = None
+            if ensemble is not None:
+                contributors = ensemble.last_contributors if source == "act_te" else 0
+            trace.record(env, obs, before, action, reward, source, step, chunk_id, offset, contributors)
             hold.update(env, obs, step)
 
         if step % CONTROL_FREQ == 0:
@@ -431,6 +448,7 @@ def run_episode(args, runtime, episode_id, config, output, timings) -> float:
             if args.initial_states == "valid":
                 flips = demo_camera_flips(obs, episode_id)
             else:
+                # 保留集与随机集均无训练缓存，按同一实时渲染约定翻转两路图像。
                 flips = {camera: True for camera in CAMERAS}
         if initial.object_spec:
             config.update(

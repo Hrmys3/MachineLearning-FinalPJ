@@ -93,6 +93,23 @@ class SingleRolloutTests(unittest.TestCase):
         self.assertEqual(trace.rows[-1]["action_source"], "act")
         controller.return_value.action.assert_not_called()
 
+    def test_temporal_ensemble_is_episode_local_and_never_overrides_hold(self):
+        self.args.settings["eval"].update(temporal_ensemble=True, temporal_ensemble_m=0)
+        trace, result, _ = self.simulate([0.83] * 7)
+        self.assertTrue(result["temporal_ensemble"])
+        self.assertEqual([r["te_contributors"] for r in trace.rows], [1] * 5 + [2, 2])
+        self.assertEqual(trace.rows[5]["action_0"], .125)
+        self.assertAlmostEqual(trace.rows[6]["action_0"], .175)
+        with patch.object(runner, "HoldController") as controller:
+            controller.return_value.action.return_value = np.ones(7)
+            controller.return_value.position = np.zeros(3)
+            controller.return_value.quaternion = np.array([0., 0., 0., 1.])
+            trace, result, diagnostics = self.simulate([0.83] + [0.87] * 6)
+        self.assertEqual([r["action_source"] for r in trace.rows], ["act_te"] * 3 + ["hold_rule"] * 4)
+        self.assertEqual([r["te_contributors"] for r in trace.rows], [1] * 3 + [0] * 4)
+        self.assertEqual(result["hold_rule_start_step"], 4)
+        self.assertEqual(diagnostics.prediction.call_count, 1)
+
     def test_debug_uses_200_steps_and_first_five_actions_only(self):
         self.env.step.return_value = (observation(), 0., False, {})
         self.env._check_success.side_effect = lambda: self.env.step.call_count == 8

@@ -15,7 +15,10 @@ from mlpj.lift.config import (
     checkpoint_decoder_layer,
     load_config,
     validate_diagnostics,
+    validate_temporal_ensemble,
 )
+
+SPLITS = Path("data/lift/lift_act/splits.json")
 
 
 class FirstLiftMetric:
@@ -111,7 +114,10 @@ class HoldController:
 def parse_args(batch=False):
     parser = argparse.ArgumentParser(description="ACT Lift 验证；act_hold 使用物体真值触发规则保持")
     parser.add_argument("--config", type=Path, default=Path("configs/lift/default.yaml"))
-    parser.add_argument("--initial-states", choices=["random", "valid"])
+    parser.add_argument(
+        "--initial-states", choices=["random", "valid", "heldout"],
+        help="random 固定随机开发集，valid 验证示范初态，heldout 保留测试示范初态（不用于调参）",
+    )
     parser.add_argument("--policy", choices=["act", "act_hold"])
     parser.add_argument("--output", type=Path, required=True, help="独立实验目录，不复用已有逐轮目录")
     parser.add_argument("--checkpoint", type=Path, default=None)
@@ -123,6 +129,16 @@ def parse_args(batch=False):
         help="每次预测后执行的动作步数H；覆盖YAML，须为正整数且不超过checkpoint预测长度K",
     )
     parser.add_argument("--episode-ids", help="初态编号列表，如11,56；不能与episode_limit同时使用")
+    parser.add_argument(
+        "--temporal-ensemble", action=argparse.BooleanOptionalAction,
+        help="对覆盖同一控制步的 ACT 预测加权平均，默认关闭",
+    )
+    parser.add_argument("--te-window", dest="temporal_ensemble_window", type=int, metavar="W",
+                        help="保留最近 W 个预测块")
+    parser.add_argument("--te-m", dest="temporal_ensemble_m", type=float, metavar="M",
+                        help="指数衰减系数，0 表示等权")
+    parser.add_argument("--te-gripper", dest="temporal_ensemble_gripper", choices=["average", "latest"],
+                        help="夹爪指令参与平均或取最新块")
     parser.add_argument(
         "--phase-diagnostics",
         action="store_true",
@@ -142,6 +158,10 @@ def parse_args(batch=False):
         "initial_states",
         "execution_horizon",
         "decoder_output_layer",
+        "temporal_ensemble",
+        "temporal_ensemble_window",
+        "temporal_ensemble_m",
+        "temporal_ensemble_gripper",
     ]:
         value = getattr(args, name)
         key = name
@@ -158,6 +178,7 @@ def parse_args(batch=False):
         e["phase_diagnostics"] = args.phase_diagnostics
     try:
         validate_diagnostics(e)
+        validate_temporal_ensemble(e)
     except ValueError as exc:
         parser.error(str(exc))
     if e["execution_horizon"] <= 0:
@@ -177,6 +198,13 @@ def record_training_settings(settings, checkpoint):
     recorded = checkpoint.get("parameters", {}).get("train", {})
     train.update({key: recorded[key] for key in train if key in recorded})
     ids = checkpoint.get("train_episode_ids")
+    if settings["eval"].get("initial_states") == "heldout":
+        splits = json.loads(SPLITS.read_text())
+        stats_ids = checkpoint.get("stats", {}).get("episode_ids")
+        if ids is None or len(ids) not in (20, 50) or stats_ids is None:
+            raise ValueError("保留集评测需要权重内的训练和归一化示范编号")
+        if set(ids) != set(splits[f"train_{len(ids)}"]) or set(ids).intersection(splits["heldout"]):
+            raise ValueError("训练示范与固定划分不符，不能评测保留集")
     if ids is not None and len(ids) in (20, 50):
         if len(set(ids)) != len(ids) or list(checkpoint.get("stats", {}).get("episode_ids", ids)) != list(
             ids
@@ -202,14 +230,14 @@ def experiment_config(args):
         "checkpoint_sha256": digest.hexdigest(),
         "code_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
         "git_status": subprocess.check_output(["git", "status", "--porcelain"], text=True),
-        "split": "random_development" if args.initial_states == "random" else "valid",
+        "split": "random_development" if args.initial_states == "random" else args.initial_states,
         "parameters": args.settings,
         "random_set_sha256": hashlib.sha256(
             Path(args.settings["random_set"]["path"]).read_bytes()
         ).hexdigest()
         if args.initial_states == "random"
         else None,
-        "splits_sha256": hashlib.sha256(Path("data/lift/lift_act/splits.json").read_bytes()).hexdigest(),
+        "splits_sha256": hashlib.sha256(SPLITS.read_bytes()).hexdigest(),
         "training_seed": 42
         if digest.hexdigest() == "3732458e0391ce32c1d3298f1408d0eeeeefce83ceb51164f40e9c160b2b3241"
         else None,
@@ -240,10 +268,14 @@ def experiment_config(args):
 
 
 def evaluation_ids(args):
-    if args.initial_states == "valid":
-        return select_episode_ids(
-            json.loads(Path("data/lift/lift_act/splits.json").read_text())["valid"], args.settings["eval"]
-        )
+    if args.initial_states in ("valid", "heldout"):
+        splits = json.loads(SPLITS.read_text())
+        available = splits[args.initial_states]
+        if args.initial_states == "heldout":
+            heldout = set(available)
+            if len(available) != 20 or len(heldout) != 20 or heldout.intersection(splits["valid"] + splits["train_pool"]):
+                raise ValueError("保留集应包含 20 个独立于训练和验证的示范初态")
+        return select_episode_ids(available, args.settings["eval"])
     import h5py
 
     path = Path(args.settings["random_set"]["path"])

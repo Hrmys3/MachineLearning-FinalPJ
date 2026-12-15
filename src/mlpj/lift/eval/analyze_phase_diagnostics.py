@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+from mlpj.lift.eval.temporal_ensemble import TemporalEnsembler
+
 
 def require_diagnostics(episode: Path) -> None:
     """缺少诊断文件时停止，避免把未采集的轮次误计为零。"""
@@ -45,18 +47,32 @@ def summarize_episode(path, figures=None):
         raise ValueError("诊断步数不完整")
     if not predictions:
         raise ValueError("未记录模型预测")
+    ensemble = TemporalEnsembler.from_settings(result)
+    act_source = "act_te" if ensemble is not None else "act"
+    for step, (row, state) in enumerate(zip(rows, states), 1):
+        if step != int(row["step"]) or step != state["step"] or row["action_source"] != state["action_source"]:
+            raise ValueError(f"诊断轨迹与控制日志未对齐，第 {step} 步")
+        if state["action_source"] not in (act_source, "hold_rule"):
+            raise ValueError(f"动作来源与时间集成开关不符，第 {step} 步")
+        np.testing.assert_array_equal(state["action"], [float(row[f"action_{i}"]) for i in range(7)])
     offsets, selected, full_negative, postponement, overlaps = [], [], [], [], []
     for j, p in enumerate(predictions):
         a = np.asarray(p["clipped"])
+        if ensemble is not None:
+            ensemble.add(p["t"], a)
         pos = np.flatnonzero(a[:, 6] > 0)
         offsets.append(int(pos[0]) if len(pos) else None)
         full_negative.append(bool(np.all(a[:, 6] < 0)))
-        selected.append(bool(np.any(a[p["selected_offsets"], 6] > 0)))
-        # Verify saved selected ACT rows against the actually executed actions.
+        # 原始预测块可能被集成或中途接管，执行口径只统计实际下发的策略指令。
+        closing = False
         for k in p["selected_offsets"]:
-            row = rows[p["t"] + k]
-            if row["action_source"] == "act":
-                np.testing.assert_array_equal(a[k], [float(row[f"action_{i}"]) for i in range(7)])
+            index = p["t"] + k
+            if rows[index]["action_source"] == "hold_rule":
+                continue
+            expected = a[k] if ensemble is None else ensemble.action(index)
+            np.testing.assert_array_equal(expected, states[index]["action"])
+            closing |= states[index]["action"][6] > 0
+        selected.append(closing)
         if j:
             old = predictions[j - 1]
             delta = p["t"] - old["t"]
@@ -75,7 +91,7 @@ def summarize_episode(path, figures=None):
                 # Only compare still-unexecuted closing events; continuous closing
                 # after phase transition trivially shifts the first-positive time.
                 postponement.append(delta + offsets[j] - offsets[j - 1])
-    act = [s for s in states if s["action_source"] == "act"]
+    act = [s for s in states if s["action_source"] == act_source]
     g = np.array([s["action"][6] for s in act])
     contacts = {k: sum(s["after"]["contacts"][k] for s in states) for k in states[0]["after"]["contacts"]}
     both_steps = [
@@ -89,6 +105,10 @@ def summarize_episode(path, figures=None):
         if s["after"]["contacts"]["left_finger_table"] or s["after"]["contacts"]["right_finger_table"]
     ]
     both = len(both_steps)
+    act_steps = {s["step"] for s in act}
+    both_before_hold = [step for step in both_steps if step in act_steps]
+    first_height = next((int(r["step"]) for r in rows
+                         if r["action_source"] == act_source and int(r["native_success"])), None)
     late_blocks = [(p, o) for p, o in zip(predictions, offsets) if 30 <= p["t"] <= 80]
     rg = [
         {"t": p["t"], "r_g": o, "predicted_step": p["t"] + o + 1 if o is not None else None}
@@ -96,6 +116,11 @@ def summarize_episode(path, figures=None):
     ]
     out = dict(
         episode_id=result["episode_id"],
+        temporal_ensemble=ensemble is not None,
+        ACT_steps=len(act),
+        first_ACT_both_fingerpads_cube_step=both_before_hold[0] if both_before_hold else None,
+        ACT_both_fingerpads_cube_steps=len(both_before_hold),
+        first_ACT_native_success_step=first_height,
         predictions=len(predictions),
         full_block_all_negative=sum(full_negative),
         blocks_with_closing=sum(o is not None for o in offsets),
