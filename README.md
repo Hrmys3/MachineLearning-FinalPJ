@@ -197,6 +197,10 @@ python -m pytest -q -rs tests/pusht
 
 时间集成默认关闭。异机记录、独立训练与主线评测分别统计。重放教师指令和模型自主推动使用不同控制源。模型路径与校验值见权重包的 `模型与实验对应表.csv`。分析脚本包含依据论文判据和归档记录重新整理的实现。整理时使用 Codex 辅助适配代码、编写说明与测试。
 
+本项目由多名成员协作完成，各成员的实验基于不同开发阶段的代码开展。提交前已统一整理项目目录、运行入口及配置文件，并对成员实验代码进行了兼容性适配。部分分析脚本根据原始实验记录重新整理。
+
+由于计算资源及时间限制，整理后未重新执行全部训练与仿真实验。部分历史实验在不同运行环境下复现时，可能仍需进行少量路径、依赖或配置调整。论文中的实验结果均以原始实验记录为准。
+
 ## 来源与引用
 
 模型基于 [ACT](https://github.com/tonyzhaozh/act) 和 [XPolicyLab](https://github.com/XPolicyLab/XPolicyLab)。数据来自 [RoboMimic](https://huggingface.co/datasets/robomimic/robomimic_datasets)、[社区 PH 转换](https://huggingface.co/datasets/chaoqi-liu/robomimic_mt4_ph) 和 [RoboDojo](https://huggingface.co/datasets/RoboDojo-Benchmark/RoboDojo)。适配范围、上游版本及许可文件见[第三方来源说明](THIRD_PARTY_NOTICES.md)。
