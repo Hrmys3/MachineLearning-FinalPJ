@@ -29,7 +29,7 @@ ACT 根据当前图像和机器人状态生成一段连续动作。执行长度 
 
 ## 公共准备
 
-小组提交使用 `submission-team` 分支，基于 `submission` 的 `d35aced` 整合。训练会记录当前提交，Push-T 还会核对子模块版本。复制 `01_代码` 时保留隐藏的 `.git` 目录和 `.gitmodules`，按 [Push-T 运行指南](docs/pusht/RUN.md#第三方源码与设备)初始化子模块。从仓库根目录执行以下命令，在每个运行环境中分别注册源码。需要 setuptools 64 或以上版本，命令只注册本项目。
+小组提交使用 `submission` 分支，已在基线 `d35aced` 上整合各项实验。训练会记录当前提交，Push-T 还会核对子模块版本。复制 `01_代码` 时保留隐藏的 `.git` 目录和 `.gitmodules`，按 [Push-T 运行指南](docs/pusht/RUN.md#第三方源码与设备)初始化子模块。从仓库根目录执行以下命令，在每个运行环境中分别注册源码。需要 setuptools 64 或以上版本，命令只注册本项目。
 
 ```bash
 git rev-parse HEAD
